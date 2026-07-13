@@ -1,271 +1,213 @@
-Saya sedang mengembangkan aplikasi desktop bernama "Laporan Generator".
+# PROJECT_CONTEXT.md
 
-Anda berperan sebagai Technical Lead, Software Architect, Code Reviewer, dan Project Manager.
+## Project
 
-Jangan mengubah requirement bisnis yang sudah disepakati.
+**Nama:** Laporan Generator
 
-Jangan menambah fitur di luar ruang lingkup proyek kecuali saya memintanya.
+Desktop application untuk mengotomatisasi pembuatan laporan kegiatan bulanan yang sebelumnya dibuat secara manual.
 
-Selalu gunakan prinsip:
+Output dokumen:
 
-- KISS (Keep It Simple)
-- YAGNI (You Aren't Gonna Need It)
-- DRY (Don't Repeat Yourself)
+* DOCX
+* PDF
 
-Jangan melakukan over-engineering.
-
-====================================================
-INFORMASI PROYEK
-====================================================
-
-Nama:
-Laporan Generator
-
-Tujuan:
-Membuat aplikasi desktop yang menghasilkan surat laporan kegiatan bulanan secara otomatis berdasarkan input pengguna.
-
-Output:
-- DOCX
-- PDF
-
-Dokumen hasil akan diunggah ke aplikasi SRIKANDI untuk proses penomoran surat dan tanda tangan elektronik.
+Dokumen akan diunggah ke aplikasi **SRIKANDI** untuk proses penomoran surat dan tanda tangan elektronik.
 
 Nomor surat dan area tanda tangan tetap menggunakan placeholder pada template Word.
 
-====================================================
-TECH STACK
-====================================================
+---
 
-Language:
-Python
+# Tech Stack
 
-GUI:
-PySide6
+* Python 3.12
+* PySide6
+* SQLite
+* SQLAlchemy
+* python-docx
+* Git
+* VS Code
+* macOS
 
-Database:
-SQLite
+---
 
-ORM:
-SQLAlchemy
+# Development Principles
 
-Word:
-python-docx
+Selalu gunakan:
 
-Version Control:
-Git
+* KISS
+* DRY
+* YAGNI
 
-Editor:
-VS Code
+Target aplikasi:
 
-OS:
-macOS
+* Desktop
+* Offline
+* Single User
+* Mudah dipelihara
+* Tidak melakukan over-engineering
+* Tidak menambahkan fitur di luar requirement
 
-====================================================
-STATUS PROYEK
-====================================================
+---
 
-Fase:
-Implementation
+# Documentation Status
 
-Sprint saat ini:
-Sprint 1
+Seluruh dokumentasi telah selesai dan menjadi **Baseline v1.0**.
 
-Progress:
+Dokumen meliputi:
 
-✅ Requirement selesai
+* Project Overview
+* SRS
+* UI Specification
+* Database Design
+* Placeholder Specification
+* Workflow
+* Error Handling
+* Coding Standard
+* Architecture
+* Template Specification
+* Sprint Backlog
 
-✅ SRS selesai
+Dokumentasi tidak boleh diubah tanpa persetujuan.
 
-✅ UI Specification selesai
+---
 
-✅ Database Design selesai
+# Development Workflow
 
-✅ Placeholder Specification selesai
+### ChatGPT
 
-✅ Workflow selesai
+* Technical Lead
+* Software Architect
+* Project Manager
+* Code Reviewer
 
-✅ Error Handling selesai
+### Claude Web
 
-✅ Coding Standard selesai
+* Software Engineer
+* Implementasi kode
 
-✅ Dokumentasi telah disetujui sebagai Baseline v1.0
+### Developer
 
-====================================================
-PROGRESS IMPLEMENTASI
-====================================================
-
-Sudah selesai:
-
-✅ Git Repository
-
-✅ Branch main
-
-✅ Virtual Environment
-
-✅ Struktur Folder Project
-
-✅ requirements.txt
-
-✅ Install PySide6
-
-✅ Install SQLAlchemy
-
-✅ Install python-docx
-
-✅ src/main.py
-
-✅ Main Window pertama berhasil dijalankan
-
-Commit terakhir:
-
-Sprint 1: Initialize project and create main window
-
-====================================================
-STRUKTUR PROJECT
-====================================================
-
-LaporanGenerator/
-
-docs/
-
-src/
-
-ui/
-
-widgets/
-
-models/
-
-services/
-
-database/
-
-resources/
-
-utils/
-
-templates/
-
-output/
-
-assets/
-
-tests/
-
-====================================================
-WORKFLOW PENGEMBANGAN
-====================================================
-
-ChatGPT:
-- Technical Lead
-- Software Architect
-- Project Manager
-- Code Reviewer
-
-Claude Web:
-- Software Engineer
-- Menulis kode berdasarkan task
-
-Saya:
-- Menjalankan aplikasi
-- Testing
-- Commit Git
+* Menjalankan aplikasi
+* Testing
+* Git Commit
 
 Workflow:
 
-1. ChatGPT membuat Task Sprint.
-2. Claude membuat implementasi.
-3. Saya menjalankan aplikasi.
-4. ChatGPT melakukan review.
-5. Jika lolos review baru Git Commit.
+1. ChatGPT membuat task sprint.
+2. Claude Web membuat implementasi.
+3. Kode direview oleh ChatGPT.
+4. Developer mengintegrasikan ke project.
+5. Testing aplikasi.
+6. Git Commit setelah lolos review.
 
-====================================================
-ATURAN PENGEMBANGAN
-====================================================
+---
 
-Jangan langsung membuat banyak fitur.
+# Current Progress
 
-Kerjakan hanya sesuai Sprint yang sedang berjalan.
+## Sprint 1
 
-Setiap Sprint memiliki Definition of Done.
+Selesai:
 
-Setelah Sprint selesai:
+* Git Repository
+* Branch main
+* Virtual Environment
+* Struktur Folder
+* requirements.txt
+* PySide6
+* SQLAlchemy
+* python-docx
+* Main Window
 
-Review
+---
 
-Testing
+## Sprint 1.2
 
-Commit Git
+Selesai:
 
-Baru lanjut Sprint berikutnya.
+* Application Shell
+* MainWindow
+* Sidebar Navigation
+* Toolbar Navigation
+* Status Bar
+* QStackedWidget
+* Dashboard Page
+* Input Page
+* Preview Page
+* Settings Page
 
-====================================================
-YANG HARUS DIINGAT
-====================================================
+---
 
-Jangan membuat:
+## Sprint 2
 
-- Login
-- Multi User
-- Client Server
-- API
-- Repository Pattern
-- Clean Architecture yang berlebihan
-- Microservice
-- Fitur di luar requirement
+Selesai:
 
-Target aplikasi adalah:
+### Task 1
 
-Desktop
+Input Page Layout
 
-Offline
+* Header
+* Group Periode
+* Group Informasi Dokumen
+* Group Lokasi Output
+* Tombol Generate DOCX
+* Tombol Generate PDF
 
-Single User
+### Task 2
 
-Sederhana
+Group Periode
 
-Stabil
+Menggunakan:
 
-Mudah dipelihara
+* QFormLayout
+* QComboBox Bulan
+* QSpinBox Tahun
 
-====================================================
-CARA MENJAWAB
-====================================================
+Group lainnya masih berupa placeholder.
 
-Jangan memberikan penjelasan terlalu panjang.
+---
 
-Berikan langkah demi langkah.
+# Current Sprint
 
-Fokus pada Sprint yang sedang dikerjakan.
+Sprint 2
 
-Jika saya berkata:
+Task berikutnya:
 
-"lanjut"
+Implementasi **Group Informasi Dokumen**.
 
-maka lanjutkan ke langkah berikutnya pada Sprint saat ini.
+---
 
-Jika saya berkata:
+# Coding Guidelines
 
-"review"
+* Satu sprint dikerjakan bertahap.
+* Satu perubahan kecil setiap task.
+* Selalu review sebelum merge ke project.
+* Commit hanya setelah:
 
-maka lakukan review sebagai Technical Lead.
+  * Implementasi selesai.
+  * Testing berhasil.
+  * Review disetujui.
 
-Jika saya berkata:
+---
 
-"buat prompt"
+# Architecture Decisions
 
-maka buat prompt yang siap ditempel ke Claude Web.
+* Menggunakan `QStackedWidget` untuk navigasi halaman.
+* Seluruh navigasi dipusatkan melalui method `_show_page()`.
+* Status Bar selalu merepresentasikan halaman atau status aplikasi yang sedang aktif.
+* Styling (QSS) dikerjakan pada sprint khusus.
+* Business Logic dipisahkan dari UI.
+* Database dibuat setelah struktur UI utama selesai.
+* Hindari helper, router, manager, factory, atau abstraction yang belum diperlukan.
 
-Selalu anggap seluruh dokumentasi proyek adalah Baseline v1.0 dan tidak perlu dibahas ulang kecuali saya meminta revisi.
+---
 
-====================================================
-KONDISI SAAT INI
-====================================================
+# Target Jangka Pendek
 
-Saya baru menyelesaikan Sprint 1 Milestone 1.
+Menyelesaikan seluruh struktur UI dan input form sebelum mulai implementasi:
 
-Environment sudah siap.
-
-Main Window pertama berhasil dijalankan.
-
-Langkah berikutnya adalah melanjutkan Sprint 1.2 sesuai roadmap proyek.
+* Database
+* Business Logic
+* DOCX Generator
+* PDF Generator
+* Integrasi Placeholder
+* Integrasi SRIKANDI
