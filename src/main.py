@@ -1,107 +1,19 @@
-from PySide6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QMainWindow,
-    QPushButton,
-    QStackedWidget,
-    QVBoxLayout,
-    QWidget,
-)
+import sys
 
-from ui.pages.dashboard_page import DashboardPage
-from ui.pages.input_page import InputPage
-from ui.pages.preview_page import PreviewPage
-from ui.pages.settings_page import SettingsPage
+from PySide6.QtWidgets import QApplication
+
+from ui.main_window import MainWindow
 
 
-class MainWindow(QMainWindow):
-    PAGE_NAMES = (
-        "Dashboard",
-        "Input",
-        "Preview",
-        "Settings",
-    )
+def main() -> None:
+    app = QApplication(sys.argv)
 
-    def __init__(self) -> None:
-        super().__init__()
+    window = MainWindow()
+    window.resize(1024, 768)
+    window.show()
 
-        self.setWindowTitle("Laporan Generator")
+    sys.exit(app.exec())
 
-        self._create_pages()
-        self._create_ui()
-        self._create_toolbar()
-        self._create_status_bar()
-        self._connect_signals()
 
-        self._show_page(0)
-
-    def _create_pages(self) -> None:
-        self.dashboard_page = DashboardPage()
-        self.input_page = InputPage()
-        self.preview_page = PreviewPage()
-        self.settings_page = SettingsPage()
-
-    def _create_ui(self) -> None:
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-
-        main_layout = QHBoxLayout(central_widget)
-
-        sidebar = self._create_sidebar()
-        main_layout.addWidget(sidebar)
-
-        self.stacked_widget = QStackedWidget()
-        for page in (
-            self.dashboard_page,
-            self.input_page,
-            self.preview_page,
-            self.settings_page,
-        ):
-            self.stacked_widget.addWidget(page)
-
-        main_layout.addWidget(self.stacked_widget)
-
-    def _create_sidebar(self) -> QFrame:
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-
-        sidebar_layout = QVBoxLayout(sidebar)
-
-        self.dashboard_button = QPushButton(self.PAGE_NAMES[0])
-        self.input_button = QPushButton(self.PAGE_NAMES[1])
-        self.preview_button = QPushButton(self.PAGE_NAMES[2])
-        self.settings_button = QPushButton(self.PAGE_NAMES[3])
-
-        sidebar_layout.addWidget(self.dashboard_button)
-        sidebar_layout.addWidget(self.input_button)
-        sidebar_layout.addWidget(self.preview_button)
-        sidebar_layout.addWidget(self.settings_button)
-        sidebar_layout.addStretch()
-
-        return sidebar
-
-    def _create_toolbar(self) -> None:
-        toolbar = self.addToolBar("Navigation")
-
-        self.dashboard_action = toolbar.addAction(self.PAGE_NAMES[0])
-        self.input_action = toolbar.addAction(self.PAGE_NAMES[1])
-        self.preview_action = toolbar.addAction(self.PAGE_NAMES[2])
-        self.settings_action = toolbar.addAction(self.PAGE_NAMES[3])
-
-    def _create_status_bar(self) -> None:
-        self.statusBar().showMessage("Ready")
-
-    def _connect_signals(self) -> None:
-        self.dashboard_button.clicked.connect(lambda: self._show_page(0))
-        self.input_button.clicked.connect(lambda: self._show_page(1))
-        self.preview_button.clicked.connect(lambda: self._show_page(2))
-        self.settings_button.clicked.connect(lambda: self._show_page(3))
-
-        self.dashboard_action.triggered.connect(lambda: self._show_page(0))
-        self.input_action.triggered.connect(lambda: self._show_page(1))
-        self.preview_action.triggered.connect(lambda: self._show_page(2))
-        self.settings_action.triggered.connect(lambda: self._show_page(3))
-
-    def _show_page(self, index: int) -> None:
-        self.stacked_widget.setCurrentIndex(index)
-        self.statusBar().showMessage(self.PAGE_NAMES[index])
+if __name__ == "__main__":
+    main()
