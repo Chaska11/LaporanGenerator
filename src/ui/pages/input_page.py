@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -38,8 +39,8 @@ class InputPage(QWidget):
         layout.addWidget(title)
 
         layout.addWidget(self._create_period_group())
-        layout.addWidget(self._create_group_box("Informasi Dokumen"))
-        layout.addWidget(self._create_group_box("Lokasi Output"))
+        layout.addWidget(self._create_document_info_group())
+        layout.addWidget(self._create_output_location_group())
 
         layout.addStretch()
 
@@ -63,11 +64,41 @@ class InputPage(QWidget):
 
         return group_box
 
-    def _create_group_box(self, title: str) -> QGroupBox:
-        group_box = QGroupBox(title)
+    def _create_document_info_group(self) -> QGroupBox:
+        group_box = QGroupBox("Informasi Dokumen")
 
-        group_layout = QVBoxLayout(group_box)
-        group_layout.addWidget(QLabel("Coming Soon"))
+        form_layout = QFormLayout(group_box)
+
+        document_number_edit = QLineEdit()
+        document_number_edit.setReadOnly(True)
+        document_number_edit.setPlaceholderText("Akan diisi setelah upload ke SRIKANDI")
+
+        signer_combo = QComboBox()
+        signer_combo.addItem("Belum tersedia")
+
+        form_layout.addRow(QLabel("Nomor Surat"), document_number_edit)
+        form_layout.addRow(QLabel("Penandatangan"), signer_combo)
+
+        return group_box
+
+    def _create_output_location_group(self) -> QGroupBox:
+        group_box = QGroupBox("Lokasi Output")
+
+        form_layout = QFormLayout(group_box)
+
+        folder_edit = QLineEdit()
+        folder_edit.setReadOnly(True)
+        folder_edit.setPlaceholderText("Belum dipilih")
+
+        folder_button = QPushButton("Pilih Folder")
+
+        folder_widget = QWidget()
+        folder_layout = QHBoxLayout(folder_widget)
+        folder_layout.setContentsMargins(0, 0, 0, 0)
+        folder_layout.addWidget(folder_edit)
+        folder_layout.addWidget(folder_button)
+
+        form_layout.addRow(QLabel("Folder Output"), folder_widget)
 
         return group_box
 
