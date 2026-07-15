@@ -1,6 +1,8 @@
 from pathlib import Path
 
 from docx import Document
+from docx.document import Document as DocxDocument
+from docx.text.paragraph import Paragraph
 
 from models.input_data import InputData
 
@@ -14,8 +16,23 @@ class DocumentGenerator:
         output_path = Path(data["output_folder"]) / OUTPUT_FILENAME
 
         document = Document(TEMPLATE_PATH)
+        self._replace_placeholders(document, data)
         document.save(output_path)
         print(f"Document saved to: {output_path}")
 
     def generate_pdf(self, data: InputData) -> None:
         print(data)
+
+    def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
+        self._replace_paragraphs(document.paragraphs, data)
+
+    def _replace_paragraphs(self, paragraphs: list[Paragraph], data: InputData) -> None:
+        for paragraph in paragraphs:
+            self._replace_in_paragraph(paragraph, data)
+
+    def _replace_in_paragraph(self, paragraph: Paragraph, data: InputData) -> None:
+        for run in paragraph.runs:
+            for key, value in data.items():
+                placeholder = f"{{{{{key}}}}}"
+                if placeholder in run.text:
+                    run.text = run.text.replace(placeholder, str(value))
