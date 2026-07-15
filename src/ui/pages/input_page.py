@@ -54,16 +54,16 @@ class InputPage(QWidget):
 
         form_layout = QFormLayout(group_box)
 
-        month_combo = QComboBox()
-        month_combo.addItems(MONTHS)
+        self.month_combo = QComboBox()
+        self.month_combo.addItems(MONTHS)
 
-        year_spinbox = QSpinBox()
-        year_spinbox.setMinimum(2000)
-        year_spinbox.setMaximum(2100)
-        year_spinbox.setValue(datetime.date.today().year)
+        self.year_spinbox = QSpinBox()
+        self.year_spinbox.setMinimum(2000)
+        self.year_spinbox.setMaximum(2100)
+        self.year_spinbox.setValue(datetime.date.today().year)
 
-        form_layout.addRow(QLabel("Bulan"), month_combo)
-        form_layout.addRow(QLabel("Tahun"), year_spinbox)
+        form_layout.addRow(QLabel("Bulan"), self.month_combo)
+        form_layout.addRow(QLabel("Tahun"), self.year_spinbox)
 
         return group_box
 
@@ -72,15 +72,15 @@ class InputPage(QWidget):
 
         form_layout = QFormLayout(group_box)
 
-        document_number_edit = QLineEdit()
-        document_number_edit.setReadOnly(True)
-        document_number_edit.setPlaceholderText("Akan diisi setelah upload ke SRIKANDI")
+        self.document_number_edit = QLineEdit()
+        self.document_number_edit.setReadOnly(True)
+        self.document_number_edit.setPlaceholderText("Akan diisi setelah upload ke SRIKANDI")
 
-        signer_combo = QComboBox()
-        signer_combo.addItem("Belum tersedia")
+        self.signer_combo = QComboBox()
+        self.signer_combo.addItem("Belum tersedia")
 
-        form_layout.addRow(QLabel("Nomor Surat"), document_number_edit)
-        form_layout.addRow(QLabel("Penandatangan"), signer_combo)
+        form_layout.addRow(QLabel("Nomor Surat"), self.document_number_edit)
+        form_layout.addRow(QLabel("Penandatangan"), self.signer_combo)
 
         return group_box
 
@@ -108,20 +108,39 @@ class InputPage(QWidget):
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        docx_button = QPushButton("Generate DOCX")
-        pdf_button = QPushButton("Generate PDF")
+        self.generate_docx_button = QPushButton("Generate DOCX")
+        self.generate_pdf_button = QPushButton("Generate PDF")
 
         buttons_layout.addStretch()
-        buttons_layout.addWidget(docx_button)
-        buttons_layout.addWidget(pdf_button)
+        buttons_layout.addWidget(self.generate_docx_button)
+        buttons_layout.addWidget(self.generate_pdf_button)
 
         return buttons_layout
 
     def _connect_signals(self) -> None:
         self.select_folder_button.clicked.connect(self._select_output_folder)
+        self.generate_docx_button.clicked.connect(self._on_generate_docx)
+        self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
 
     def _select_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
 
         if folder:
             self.output_folder_edit.setText(folder)
+
+    def _get_input_data(self) -> dict[str, str | int]:
+        return {
+            "month": self.month_combo.currentText(),
+            "year": self.year_spinbox.value(),
+            "document_number": self.document_number_edit.text(),
+            "signer": self.signer_combo.currentText(),
+            "output_folder": self.output_folder_edit.text(),
+        }
+
+    def _on_generate_docx(self) -> None:
+        data = self._get_input_data()
+        print(data)
+
+    def _on_generate_pdf(self) -> None:
+        data = self._get_input_data()
+        print(data)
