@@ -148,7 +148,21 @@ class InputPage(QWidget):
             return
 
         data = self._get_input_data()
-        self.document_generator.generate_docx(data)
+
+        try:
+            output_path = self.document_generator.generate_docx(data)
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                "Generate Gagal",
+                f"Gagal membuat dokumen.\n\n{error}",
+            )
+        else:
+            QMessageBox.information(
+                self,
+                "Generate Berhasil",
+                f"Dokumen berhasil dibuat.\n\nLokasi:\n{output_path}",
+            )
 
     def _on_generate_pdf(self) -> None:
         if not self._validate_input():
