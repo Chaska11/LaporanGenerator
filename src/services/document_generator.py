@@ -8,12 +8,27 @@ from models.input_data import InputData
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATE_PATH = PROJECT_ROOT / "templates" / "laporan_kegiatan_farmasi.docx"
-OUTPUT_FILENAME = "test_output.docx"
+
+MONTHS = (
+    "Januari",
+    "Februari",
+    "Maret",
+    "April",
+    "Mei",
+    "Juni",
+    "Juli",
+    "Agustus",
+    "September",
+    "Oktober",
+    "November",
+    "Desember",
+)
 
 
 class DocumentGenerator:
     def generate_docx(self, data: InputData) -> None:
-        output_path = Path(data["output_folder"]) / OUTPUT_FILENAME
+        filename = self._generate_output_filename(data)
+        output_path = Path(data["output_folder"]) / filename
 
         document = Document(TEMPLATE_PATH)
         self._replace_placeholders(document, data)
@@ -22,6 +37,10 @@ class DocumentGenerator:
 
     def generate_pdf(self, data: InputData) -> None:
         print(data)
+
+    def _generate_output_filename(self, data: InputData) -> str:
+        month_number = MONTHS.index(data["month"]) + 1
+        return f"Laporan_Kegiatan_Farmasi_{data['year']}_{month_number:02d}.docx"
 
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         self._replace_paragraphs(document.paragraphs, data)

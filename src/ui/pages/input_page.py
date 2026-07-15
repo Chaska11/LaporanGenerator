@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -143,9 +144,26 @@ class InputPage(QWidget):
         }
 
     def _on_generate_docx(self) -> None:
+        if not self._validate_input():
+            return
+
         data = self._get_input_data()
         self.document_generator.generate_docx(data)
 
     def _on_generate_pdf(self) -> None:
+        if not self._validate_input():
+            return
+
         data = self._get_input_data()
         self.document_generator.generate_pdf(data)
+
+    def _validate_input(self) -> bool:
+        if not self.output_folder_edit.text():
+            QMessageBox.warning(
+                self,
+                "Input Belum Lengkap",
+                "Silakan pilih folder output terlebih dahulu.",
+            )
+            return False
+
+        return True
