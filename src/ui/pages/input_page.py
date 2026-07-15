@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from services.document_generator import DocumentGenerator
+from models.input_data import InputData
 
 MONTHS = (
     "Januari",
@@ -132,7 +133,7 @@ class InputPage(QWidget):
         if folder:
             self.output_folder_edit.setText(folder)
 
-    def _get_input_data(self) -> dict[str, str | int]:
+    def _get_input_data(self) -> InputData:
         return {
             "month": self.month_combo.currentText(),
             "year": self.year_spinbox.value(),
