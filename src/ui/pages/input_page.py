@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from services.document_generator import DocumentGenerator
+
 MONTHS = (
     "Januari",
     "Februari",
@@ -33,6 +35,8 @@ MONTHS = (
 class InputPage(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+
+        self.document_generator = DocumentGenerator()
 
         layout = QVBoxLayout(self)
 
@@ -139,8 +143,8 @@ class InputPage(QWidget):
 
     def _on_generate_docx(self) -> None:
         data = self._get_input_data()
-        print(data)
+        self.document_generator.generate_docx(data)
 
     def _on_generate_pdf(self) -> None:
         data = self._get_input_data()
-        print(data)
+        self.document_generator.generate_pdf(data)
