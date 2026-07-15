@@ -2,6 +2,7 @@ import datetime
 
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -46,6 +47,8 @@ class InputPage(QWidget):
 
         layout.addLayout(self._create_buttons())
 
+        self._connect_signals()
+
     def _create_period_group(self) -> QGroupBox:
         group_box = QGroupBox("Periode")
 
@@ -86,17 +89,17 @@ class InputPage(QWidget):
 
         form_layout = QFormLayout(group_box)
 
-        folder_edit = QLineEdit()
-        folder_edit.setReadOnly(True)
-        folder_edit.setPlaceholderText("Belum dipilih")
+        self.output_folder_edit = QLineEdit()
+        self.output_folder_edit.setReadOnly(True)
+        self.output_folder_edit.setPlaceholderText("Belum dipilih")
 
-        folder_button = QPushButton("Pilih Folder")
+        self.select_folder_button = QPushButton("Pilih Folder")
 
         folder_widget = QWidget()
         folder_layout = QHBoxLayout(folder_widget)
         folder_layout.setContentsMargins(0, 0, 0, 0)
-        folder_layout.addWidget(folder_edit)
-        folder_layout.addWidget(folder_button)
+        folder_layout.addWidget(self.output_folder_edit)
+        folder_layout.addWidget(self.select_folder_button)
 
         form_layout.addRow(QLabel("Folder Output"), folder_widget)
 
@@ -113,3 +116,12 @@ class InputPage(QWidget):
         buttons_layout.addWidget(pdf_button)
 
         return buttons_layout
+
+    def _connect_signals(self) -> None:
+        self.select_folder_button.clicked.connect(self._select_output_folder)
+
+    def _select_output_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
+
+        if folder:
+            self.output_folder_edit.setText(folder)

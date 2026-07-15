@@ -1,4 +1,5 @@
 from PySide6.QtWidgets import (
+    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
@@ -26,6 +27,8 @@ class SettingsPage(QWidget):
 
         layout.addLayout(self._create_buttons())
 
+        self._connect_signals()
+
     def _create_application_group(self) -> QGroupBox:
         group_box = QGroupBox("Aplikasi")
 
@@ -46,17 +49,17 @@ class SettingsPage(QWidget):
 
         form_layout = QFormLayout(group_box)
 
-        folder_edit = QLineEdit()
-        folder_edit.setReadOnly(True)
-        folder_edit.setPlaceholderText("Belum dipilih")
+        self.default_folder_edit = QLineEdit()
+        self.default_folder_edit.setReadOnly(True)
+        self.default_folder_edit.setPlaceholderText("Belum dipilih")
 
-        folder_button = QPushButton("Pilih Folder")
+        self.select_default_folder_button = QPushButton("Pilih Folder")
 
         folder_widget = QWidget()
         folder_layout = QHBoxLayout(folder_widget)
         folder_layout.setContentsMargins(0, 0, 0, 0)
-        folder_layout.addWidget(folder_edit)
-        folder_layout.addWidget(folder_button)
+        folder_layout.addWidget(self.default_folder_edit)
+        folder_layout.addWidget(self.select_default_folder_button)
 
         form_layout.addRow(QLabel("Folder Default"), folder_widget)
 
@@ -71,3 +74,12 @@ class SettingsPage(QWidget):
         buttons_layout.addWidget(save_button)
 
         return buttons_layout
+
+    def _connect_signals(self) -> None:
+        self.select_default_folder_button.clicked.connect(self._select_default_output_folder)
+
+    def _select_default_output_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
+
+        if folder:
+            self.default_folder_edit.setText(folder)
