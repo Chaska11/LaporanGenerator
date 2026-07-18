@@ -9,7 +9,7 @@ from docx.text.run import Run
 
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
-from services.activity_date_engine import ActivityDateEngine
+from services.activity_planner import ActivityPlanner
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATE_PATH = PROJECT_ROOT / "templates" / "laporan_kegiatan_farmasi.docx"
@@ -36,14 +36,15 @@ PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
 HEADER_ROW_COUNT = 1
 DATE_COLUMN_INDEX = 0
 DAY_COLUMN_INDEX = 1
+ACTIVITY_COLUMN_INDEX = 2
 
 
 class DocumentGenerator:
     def __init__(self) -> None:
-        self.activity_date_engine = ActivityDateEngine()
+        self.activity_planner = ActivityPlanner()
 
     def generate_docx(self, data: InputData) -> Path:
-        activity_records = self.activity_date_engine.build_activity_records(data["month"], data["year"])
+        activity_records = self.activity_planner.build(data)
         print(f"Generated {len(activity_records)} dates")
         total_days = len(activity_records)
 
@@ -60,6 +61,7 @@ class DocumentGenerator:
         self._add_activity_rows(activity_table, total_days)
         self._fill_activity_dates(activity_table, activity_records)
         self._fill_activity_days(activity_table, activity_records)
+        self._fill_activity_names(activity_table, activity_records)
 
         document.save(output_path)
         print(f"Document saved to: {output_path}")
@@ -107,6 +109,15 @@ class DocumentGenerator:
         for offset, record in enumerate(activity_records):
             row = activity_table.rows[first_data_row_index + offset]
             row.cells[DAY_COLUMN_INDEX].text = record.day_name
+
+    def _fill_activity_names(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
+        # record.activity is still empty at this stage, so the DOCX output
+        # is unchanged until a future sprint populates it.
+        first_data_row_index = HEADER_ROW_COUNT
+
+        for offset, record in enumerate(activity_records):
+            row = activity_table.rows[first_data_row_index + offset]
+            row.cells[ACTIVITY_COLUMN_INDEX].text = record.activity
 
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         placeholder_data = self._build_placeholder_data(data)
