@@ -112,6 +112,7 @@ class MainWindow(QMainWindow):
         self.settings_action.triggered.connect(lambda: self._show_page(4))
 
         self.input_page.activity_generated.connect(self.activity_page.load_records)
+        self.input_page.set_activity_page(self.activity_page)
 
     def _show_page(self, index: int) -> None:
         self.stacked_widget.setCurrentIndex(index)

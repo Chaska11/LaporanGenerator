@@ -62,6 +62,9 @@ class ActivityPage(QWidget):
         elif item.column() == NOTES_COLUMN_INDEX:
             record.notes = item.text()
 
+    def get_records(self) -> list[ActivityRecord]:
+        return self._records
+
     def _read_only_item(self, text: str) -> QTableWidgetItem:
         item = QTableWidgetItem(text)
         item.setFlags(item.flags() & ~Qt.ItemIsEditable)

@@ -9,7 +9,6 @@ from docx.text.run import Run
 
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
-from services.activity_planner import ActivityPlanner
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATE_PATH = PROJECT_ROOT / "templates" / "laporan_kegiatan_farmasi.docx"
@@ -41,11 +40,7 @@ NOTES_COLUMN_INDEX = 3
 
 
 class DocumentGenerator:
-    def __init__(self) -> None:
-        self.activity_planner = ActivityPlanner()
-
-    def generate_docx(self, data: InputData) -> Path:
-        activity_records = self.activity_planner.build(data)
+    def generate_docx(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
         print(f"Generated {len(activity_records)} dates")
         total_days = len(activity_records)
 

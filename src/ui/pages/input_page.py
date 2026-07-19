@@ -62,6 +62,7 @@ class InputPage(QWidget):
 
         self.document_generator = DocumentGenerator()
         self.activity_planner = ActivityPlanner()
+        self.activity_page = None
 
         layout = QVBoxLayout(self)
 
@@ -154,6 +155,9 @@ class InputPage(QWidget):
         self.generate_docx_button.clicked.connect(self._on_generate_docx)
         self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
 
+    def set_activity_page(self, activity_page) -> None:
+        self.activity_page = activity_page
+
     def _select_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
 
@@ -182,9 +186,10 @@ class InputPage(QWidget):
             return
 
         data = self._get_input_data()
+        activity_records = self.activity_page.get_records() if self.activity_page else []
 
         try:
-            output_path = self.document_generator.generate_docx(data)
+            output_path = self.document_generator.generate_docx(data, activity_records)
         except Exception as error:
             QMessageBox.critical(
                 self,
