@@ -1,16 +1,13 @@
-from datetime import date
-
 from models.activity_record import ActivityRecord
-
-HOLIDAYS = {
-    date(2026, 1, 1): "Libur Nasional",
-}
+from models.holiday import Holiday
 
 
 class HolidayEngine:
-    def apply(self, records: list[ActivityRecord]) -> list[ActivityRecord]:
+    def apply(self, records: list[ActivityRecord], holidays: list[Holiday]) -> list[ActivityRecord]:
+        holiday_names = {holiday.date: holiday.name for holiday in holidays}
+
         for record in records:
-            if record.date in HOLIDAYS:
-                record.activity = HOLIDAYS[record.date]
+            if record.date in holiday_names:
+                record.activity = holiday_names[record.date]
 
         return records

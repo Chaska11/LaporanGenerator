@@ -1,5 +1,6 @@
 import datetime
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -16,7 +17,26 @@ from PySide6.QtWidgets import (
 )
 
 from services.document_generator import DocumentGenerator
+from services.activity_planner import ActivityPlanner
 from models.input_data import InputData
+from models.holiday import Holiday
+from models.leave import Leave
+from models.shift import Shift
+from datetime import date
+
+# Temporary hardcoded domain data so the ActivityPlanner pipeline can be
+# exercised end-to-end before real UI/JSON/SQLite input exists.
+HOLIDAYS = [
+    Holiday(date=date(2026, 1, 1), name="Libur Nasional"),
+]
+LEAVES = [
+    Leave(date=date(2026, 1, 5), leave_type="Cuti"),
+]
+SHIFTS = [
+    Shift(date=date(2026, 1, 8), shift_name="Shift Pagi"),
+    Shift(date=date(2026, 1, 15), shift_name="Shift Siang"),
+    Shift(date=date(2026, 1, 22), shift_name="Shift Malam"),
+]
 
 MONTHS = (
     "Januari",
@@ -35,10 +55,13 @@ MONTHS = (
 
 
 class InputPage(QWidget):
+    activity_generated = Signal(list)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
         self.document_generator = DocumentGenerator()
+        self.activity_planner = ActivityPlanner()
 
         layout = QVBoxLayout(self)
 
@@ -114,9 +137,11 @@ class InputPage(QWidget):
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
+        self.generate_activity_button = QPushButton("Buat Kalender")
         self.generate_docx_button = QPushButton("Generate DOCX")
         self.generate_pdf_button = QPushButton("Generate PDF")
 
+        buttons_layout.addWidget(self.generate_activity_button)
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.generate_docx_button)
         buttons_layout.addWidget(self.generate_pdf_button)
@@ -125,6 +150,7 @@ class InputPage(QWidget):
 
     def _connect_signals(self) -> None:
         self.select_folder_button.clicked.connect(self._select_output_folder)
+        self.generate_activity_button.clicked.connect(self._on_generate_activity)
         self.generate_docx_button.clicked.connect(self._on_generate_docx)
         self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
 
@@ -141,7 +167,15 @@ class InputPage(QWidget):
             "document_number": self.document_number_edit.text(),
             "signer": self.signer_combo.currentText(),
             "output_folder": self.output_folder_edit.text(),
+            "holidays": HOLIDAYS,
+            "leaves": LEAVES,
+            "shifts": SHIFTS,
         }
+
+    def _on_generate_activity(self) -> None:
+        data = self._get_input_data()
+        records = self.activity_planner.build(data)
+        self.activity_generated.emit(records)
 
     def _on_generate_docx(self) -> None:
         if not self._validate_input():

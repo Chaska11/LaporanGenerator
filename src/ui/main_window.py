@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ui.pages.activity_page import ActivityPage
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.input_page import InputPage
 from ui.pages.preview_page import PreviewPage
@@ -18,6 +19,7 @@ class MainWindow(QMainWindow):
     PAGE_NAMES = (
         "Dashboard",
         "Input",
+        "Activity",
         "Preview",
         "Settings",
     )
@@ -38,6 +40,7 @@ class MainWindow(QMainWindow):
     def _create_pages(self) -> None:
         self.dashboard_page = DashboardPage()
         self.input_page = InputPage()
+        self.activity_page = ActivityPage()
         self.preview_page = PreviewPage()
         self.settings_page = SettingsPage()
 
@@ -54,6 +57,7 @@ class MainWindow(QMainWindow):
         for page in (
             self.dashboard_page,
             self.input_page,
+            self.activity_page,
             self.preview_page,
             self.settings_page,
         ):
@@ -69,11 +73,13 @@ class MainWindow(QMainWindow):
 
         self.dashboard_button = QPushButton(self.PAGE_NAMES[0])
         self.input_button = QPushButton(self.PAGE_NAMES[1])
-        self.preview_button = QPushButton(self.PAGE_NAMES[2])
-        self.settings_button = QPushButton(self.PAGE_NAMES[3])
+        self.activity_button = QPushButton(self.PAGE_NAMES[2])
+        self.preview_button = QPushButton(self.PAGE_NAMES[3])
+        self.settings_button = QPushButton(self.PAGE_NAMES[4])
 
         sidebar_layout.addWidget(self.dashboard_button)
         sidebar_layout.addWidget(self.input_button)
+        sidebar_layout.addWidget(self.activity_button)
         sidebar_layout.addWidget(self.preview_button)
         sidebar_layout.addWidget(self.settings_button)
         sidebar_layout.addStretch()
@@ -85,8 +91,9 @@ class MainWindow(QMainWindow):
 
         self.dashboard_action = toolbar.addAction(self.PAGE_NAMES[0])
         self.input_action = toolbar.addAction(self.PAGE_NAMES[1])
-        self.preview_action = toolbar.addAction(self.PAGE_NAMES[2])
-        self.settings_action = toolbar.addAction(self.PAGE_NAMES[3])
+        self.activity_action = toolbar.addAction(self.PAGE_NAMES[2])
+        self.preview_action = toolbar.addAction(self.PAGE_NAMES[3])
+        self.settings_action = toolbar.addAction(self.PAGE_NAMES[4])
 
     def _create_status_bar(self) -> None:
         self.statusBar().showMessage("Ready")
@@ -94,13 +101,17 @@ class MainWindow(QMainWindow):
     def _connect_signals(self) -> None:
         self.dashboard_button.clicked.connect(lambda: self._show_page(0))
         self.input_button.clicked.connect(lambda: self._show_page(1))
-        self.preview_button.clicked.connect(lambda: self._show_page(2))
-        self.settings_button.clicked.connect(lambda: self._show_page(3))
+        self.activity_button.clicked.connect(lambda: self._show_page(2))
+        self.preview_button.clicked.connect(lambda: self._show_page(3))
+        self.settings_button.clicked.connect(lambda: self._show_page(4))
 
         self.dashboard_action.triggered.connect(lambda: self._show_page(0))
         self.input_action.triggered.connect(lambda: self._show_page(1))
-        self.preview_action.triggered.connect(lambda: self._show_page(2))
-        self.settings_action.triggered.connect(lambda: self._show_page(3))
+        self.activity_action.triggered.connect(lambda: self._show_page(2))
+        self.preview_action.triggered.connect(lambda: self._show_page(3))
+        self.settings_action.triggered.connect(lambda: self._show_page(4))
+
+        self.input_page.activity_generated.connect(self.activity_page.load_records)
 
     def _show_page(self, index: int) -> None:
         self.stacked_widget.setCurrentIndex(index)

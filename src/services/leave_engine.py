@@ -1,16 +1,13 @@
-from datetime import date
-
 from models.activity_record import ActivityRecord
-
-LEAVES = {
-    date(2026, 1, 5): "Cuti",
-}
+from models.leave import Leave
 
 
 class LeaveEngine:
-    def apply(self, records: list[ActivityRecord]) -> list[ActivityRecord]:
+    def apply(self, records: list[ActivityRecord], leaves: list[Leave]) -> list[ActivityRecord]:
+        leave_types = {leave.date: leave.leave_type for leave in leaves}
+
         for record in records:
-            if record.date in LEAVES:
-                record.activity = LEAVES[record.date]
+            if record.date in leave_types:
+                record.activity = leave_types[record.date]
 
         return records

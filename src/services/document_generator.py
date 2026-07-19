@@ -37,6 +37,7 @@ HEADER_ROW_COUNT = 1
 DATE_COLUMN_INDEX = 0
 DAY_COLUMN_INDEX = 1
 ACTIVITY_COLUMN_INDEX = 2
+NOTES_COLUMN_INDEX = 3
 
 
 class DocumentGenerator:
@@ -59,9 +60,7 @@ class DocumentGenerator:
         print("Activity table loaded")
 
         self._add_activity_rows(activity_table, total_days)
-        self._fill_activity_dates(activity_table, activity_records)
-        self._fill_activity_days(activity_table, activity_records)
-        self._fill_activity_names(activity_table, activity_records)
+        self._fill_activity_rows(activity_table, activity_records)
 
         document.save(output_path)
         print(f"Document saved to: {output_path}")
@@ -92,32 +91,18 @@ class DocumentGenerator:
         for _ in range(rows_to_add):
             activity_table.add_row()
 
-    def _fill_activity_dates(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
-        # Only the date column is filled here; other columns (day name,
-        # activity, etc.) belong to later sprints and must stay untouched.
+    def _fill_activity_rows(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
+        # Each row is written entirely from its ActivityRecord; the record
+        # is the single source of truth, so no calendar or business logic
+        # is needed here.
         first_data_row_index = HEADER_ROW_COUNT
 
         for offset, record in enumerate(activity_records):
             row = activity_table.rows[first_data_row_index + offset]
             row.cells[DATE_COLUMN_INDEX].text = str(record.day)
-
-    def _fill_activity_days(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
-        # The day name is already resolved on the ActivityRecord, so no
-        # calendar logic is needed here.
-        first_data_row_index = HEADER_ROW_COUNT
-
-        for offset, record in enumerate(activity_records):
-            row = activity_table.rows[first_data_row_index + offset]
             row.cells[DAY_COLUMN_INDEX].text = record.day_name
-
-    def _fill_activity_names(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
-        # record.activity is still empty at this stage, so the DOCX output
-        # is unchanged until a future sprint populates it.
-        first_data_row_index = HEADER_ROW_COUNT
-
-        for offset, record in enumerate(activity_records):
-            row = activity_table.rows[first_data_row_index + offset]
             row.cells[ACTIVITY_COLUMN_INDEX].text = record.activity
+            row.cells[NOTES_COLUMN_INDEX].text = record.notes
 
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         placeholder_data = self._build_placeholder_data(data)

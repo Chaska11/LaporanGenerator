@@ -1,18 +1,13 @@
-from datetime import date
-
 from models.activity_record import ActivityRecord
-
-SHIFTS = {
-    date(2026, 1, 8): "Shift Pagi",
-    date(2026, 1, 15): "Shift Siang",
-    date(2026, 1, 22): "Shift Malam",
-}
+from models.shift import Shift
 
 
 class ShiftEngine:
-    def apply(self, records: list[ActivityRecord]) -> list[ActivityRecord]:
+    def apply(self, records: list[ActivityRecord], shifts: list[Shift]) -> list[ActivityRecord]:
+        shift_names = {shift.date: shift.shift_name for shift in shifts}
+
         for record in records:
-            if record.date in SHIFTS:
-                record.activity = SHIFTS[record.date]
+            if record.date in shift_names:
+                record.activity = shift_names[record.date]
 
         return records
