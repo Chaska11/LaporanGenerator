@@ -54,6 +54,7 @@ class ActivityDateEngine:
                 date=activity_date,
                 day=activity_date.day,
                 day_name=DAY_NAMES_ID[activity_date.weekday()],
+                activity="",
             )
             for activity_date in dates
         ]

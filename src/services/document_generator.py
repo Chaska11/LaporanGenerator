@@ -30,19 +30,28 @@ MONTHS = (
 
 PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
 
-# Row/column layout constants for the activity table. Named so future
-# columns (day name, activity, etc.) can be added without guessing indices.
-HEADER_ROW_COUNT = 1
-DATE_COLUMN_INDEX = 0
-DAY_COLUMN_INDEX = 1
-ACTIVITY_COLUMN_INDEX = 2
-NOTES_COLUMN_INDEX = 3
+# Row/column layout constants for the activity table.
+# The real template has 2 header rows (a merged group-title row, then the
+# actual column-name row), 31 pre-built data rows (TGL already filled
+# 1..31), and one TOTAL row at the end. There is no "day name" column and
+# no free-text "activity" column — instead there are 5 numeric category
+# columns.
+HEADER_ROW_COUNT = 2
+
+# Maps each category column index to the matching ActivityRecord field.
+# Column 0 (TGL) is already pre-filled by the template and is not touched.
+CATEGORY_COLUMNS = {
+    1: "resep_individual",
+    2: "unit_dose_dispensing",
+    3: "monitoring_suhu_kelembaban",
+    4: "serah_terima_narkotika",
+    5: "terima_simpan_fpo",
+}
 
 
 class DocumentGenerator:
     def generate_docx(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
         print(f"Generated {len(activity_records)} dates")
-        total_days = len(activity_records)
 
         filename = self._generate_output_filename(data)
         output_path = Path(data["output_folder"]) / filename
@@ -54,8 +63,7 @@ class DocumentGenerator:
         activity_table = self._get_activity_table(document)
         print("Activity table loaded")
 
-        self._add_activity_rows(activity_table, total_days)
-        self._fill_activity_rows(activity_table, activity_records)
+        self._fill_activity_counts(activity_table, activity_records)
 
         document.save(output_path)
         print(f"Document saved to: {output_path}")
@@ -77,27 +85,26 @@ class DocumentGenerator:
 
         return document.tables[0]
 
-    def _add_activity_rows(self, activity_table: Table, total_days: int) -> None:
-        # The template ships with one pre-formatted empty data row, which is
-        # reused as-is to preserve its styling instead of being recreated.
-        existing_data_rows = len(activity_table.rows) - HEADER_ROW_COUNT
-        rows_to_add = total_days - existing_data_rows
-
-        for _ in range(rows_to_add):
-            activity_table.add_row()
-
-    def _fill_activity_rows(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
-        # Each row is written entirely from its ActivityRecord; the record
-        # is the single source of truth, so no calendar or business logic
-        # is needed here.
+    def _fill_activity_counts(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
+        # The template always ships 31 pre-built data rows (for the longest
+        # possible month) plus a TOTAL row at the end, regardless of the
+        # actual month length. Rows beyond len(activity_records) (e.g. day
+        # 29-31 in a shorter month) are simply left blank, and the TOTAL
+        # row is always the table's last row.
         first_data_row_index = HEADER_ROW_COUNT
+        totals = dict.fromkeys(CATEGORY_COLUMNS.values(), 0)
 
         for offset, record in enumerate(activity_records):
             row = activity_table.rows[first_data_row_index + offset]
-            row.cells[DATE_COLUMN_INDEX].text = str(record.day)
-            row.cells[DAY_COLUMN_INDEX].text = record.day_name
-            row.cells[ACTIVITY_COLUMN_INDEX].text = record.activity
-            row.cells[NOTES_COLUMN_INDEX].text = record.notes
+
+            for column_index, field_name in CATEGORY_COLUMNS.items():
+                value = getattr(record, field_name)
+                row.cells[column_index].text = str(value)
+                totals[field_name] += value
+
+        total_row = activity_table.rows[-1]
+        for column_index, field_name in CATEGORY_COLUMNS.items():
+            total_row.cells[column_index].text = str(totals[field_name])
 
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         placeholder_data = self._build_placeholder_data(data)
@@ -105,17 +112,28 @@ class DocumentGenerator:
         self._replace_tables(document.tables, placeholder_data)
 
     def _build_placeholder_data(self, data: InputData) -> dict[str, str]:
-        # Both key sets are provided because the template's placeholder
-        # names don't match InputData's field names.
+        # Template placeholder names (Indonesian) differ from InputData's
+        # field names, and there are two distinct people involved: the
+        # signer (pejabat penandatangan) and the employee being reported on.
         return {
-            "month": str(data["month"]),
-            "year": str(data["year"]),
-            "document_number": str(data["document_number"]),
-            "signer": str(data["signer"]),
             "bulan": str(data["month"]),
             "tahun": str(data["year"]),
-            "nomor_naskah": str(data["document_number"]),
-            "nama_pegawai": str(data["signer"]),
+            "triwulan": str(data["quarter"]),
+            "tanggal_ttd": str(data["signing_date"]),
+            "nama_penandatangan": str(data["signer_name"]),
+            "jabatan_penandatangan": str(data["signer_position"]),
+            "pangkat_penandatangan": str(data["signer_rank"]),
+            "nip_penandatangan": str(data["signer_nip"]),
+            "nama_pegawai": str(data["employee_name"]),
+            "nip_pegawai": str(data["employee_nip"]),
+            "pangkat_pegawai": str(data["employee_rank"]),
+            "golongan_pegawai": str(data["employee_group"]),
+            "jabatan_pegawai": str(data["employee_position"]),
+            # nomor_naskah and ttd_pengirim are intentionally NOT included
+            # here, so the placeholder engine leaves them as raw
+            # ${nomor_naskah} / ${ttd_pengirim} text. SRIKANDI detects
+            # these placeholders to assign the document number and apply
+            # the digital signature.
         }
 
     def _replace_paragraphs(self, paragraphs: list[Paragraph], placeholder_data: dict[str, str]) -> None:

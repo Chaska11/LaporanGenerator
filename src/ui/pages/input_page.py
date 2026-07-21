@@ -71,6 +71,8 @@ class InputPage(QWidget):
 
         layout.addWidget(self._create_period_group())
         layout.addWidget(self._create_document_info_group())
+        layout.addWidget(self._create_signer_group())
+        layout.addWidget(self._create_employee_group())
         layout.addWidget(self._create_output_location_group())
 
         layout.addStretch()
@@ -78,6 +80,7 @@ class InputPage(QWidget):
         layout.addLayout(self._create_buttons())
 
         self._connect_signals()
+        self._update_quarter()
 
     def _create_period_group(self) -> QGroupBox:
         group_box = QGroupBox("Periode")
@@ -92,8 +95,12 @@ class InputPage(QWidget):
         self.year_spinbox.setMaximum(2100)
         self.year_spinbox.setValue(datetime.date.today().year)
 
+        self.quarter_edit = QLineEdit()
+        self.quarter_edit.setReadOnly(True)
+
         form_layout.addRow(QLabel("Bulan"), self.month_combo)
         form_layout.addRow(QLabel("Tahun"), self.year_spinbox)
+        form_layout.addRow(QLabel("Triwulan"), self.quarter_edit)
 
         return group_box
 
@@ -106,11 +113,47 @@ class InputPage(QWidget):
         self.document_number_edit.setReadOnly(True)
         self.document_number_edit.setPlaceholderText("Akan diisi setelah upload ke SRIKANDI")
 
-        self.signer_combo = QComboBox()
-        self.signer_combo.addItem("Belum tersedia")
+        self.signing_date_edit = QLineEdit()
+        self.signing_date_edit.setPlaceholderText("Contoh: 31 Juli 2026")
 
         form_layout.addRow(QLabel("Nomor Surat"), self.document_number_edit)
-        form_layout.addRow(QLabel("Penandatangan"), self.signer_combo)
+        form_layout.addRow(QLabel("Tanggal TTD"), self.signing_date_edit)
+
+        return group_box
+
+    def _create_signer_group(self) -> QGroupBox:
+        group_box = QGroupBox("Penandatangan")
+
+        form_layout = QFormLayout(group_box)
+
+        self.signer_name_edit = QLineEdit()
+        self.signer_position_edit = QLineEdit()
+        self.signer_rank_edit = QLineEdit()
+        self.signer_nip_edit = QLineEdit()
+
+        form_layout.addRow(QLabel("Nama"), self.signer_name_edit)
+        form_layout.addRow(QLabel("Jabatan"), self.signer_position_edit)
+        form_layout.addRow(QLabel("Pangkat"), self.signer_rank_edit)
+        form_layout.addRow(QLabel("NIP"), self.signer_nip_edit)
+
+        return group_box
+
+    def _create_employee_group(self) -> QGroupBox:
+        group_box = QGroupBox("Pegawai yang Direkap")
+
+        form_layout = QFormLayout(group_box)
+
+        self.employee_name_edit = QLineEdit()
+        self.employee_nip_edit = QLineEdit()
+        self.employee_rank_edit = QLineEdit()
+        self.employee_group_edit = QLineEdit()
+        self.employee_position_edit = QLineEdit()
+
+        form_layout.addRow(QLabel("Nama"), self.employee_name_edit)
+        form_layout.addRow(QLabel("NIP"), self.employee_nip_edit)
+        form_layout.addRow(QLabel("Pangkat"), self.employee_rank_edit)
+        form_layout.addRow(QLabel("Golongan"), self.employee_group_edit)
+        form_layout.addRow(QLabel("Jabatan"), self.employee_position_edit)
 
         return group_box
 
@@ -154,6 +197,7 @@ class InputPage(QWidget):
         self.generate_activity_button.clicked.connect(self._on_generate_activity)
         self.generate_docx_button.clicked.connect(self._on_generate_docx)
         self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
+        self.month_combo.currentIndexChanged.connect(self._update_quarter)
 
     def set_activity_page(self, activity_page) -> None:
         self.activity_page = activity_page
@@ -164,16 +208,31 @@ class InputPage(QWidget):
         if folder:
             self.output_folder_edit.setText(folder)
 
+    def _update_quarter(self) -> None:
+        month_number = MONTHS.index(self.month_combo.currentText()) + 1
+        quarter = (month_number - 1) // 3 + 1
+        self.quarter_edit.setText(str(quarter))
+
     def _get_input_data(self) -> InputData:
         return {
             "month": self.month_combo.currentText(),
             "year": self.year_spinbox.value(),
             "document_number": self.document_number_edit.text(),
-            "signer": self.signer_combo.currentText(),
             "output_folder": self.output_folder_edit.text(),
             "holidays": HOLIDAYS,
             "leaves": LEAVES,
             "shifts": SHIFTS,
+            "signer_name": self.signer_name_edit.text(),
+            "signer_position": self.signer_position_edit.text(),
+            "signer_rank": self.signer_rank_edit.text(),
+            "signer_nip": self.signer_nip_edit.text(),
+            "employee_name": self.employee_name_edit.text(),
+            "employee_nip": self.employee_nip_edit.text(),
+            "employee_rank": self.employee_rank_edit.text(),
+            "employee_group": self.employee_group_edit.text(),
+            "employee_position": self.employee_position_edit.text(),
+            "quarter": int(self.quarter_edit.text()),
+            "signing_date": self.signing_date_edit.text(),
         }
 
     def _on_generate_activity(self) -> None:
