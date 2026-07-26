@@ -10,29 +10,24 @@ from PySide6.QtWidgets import (
 from models.activity_record import ActivityRecord
 
 DATE_COLUMN_INDEX = 0
-DAY_COLUMN_INDEX = 1
-ACTIVITY_COLUMN_INDEX = 2
-NOTES_COLUMN_INDEX = 3
 
 # Maps each category column index to the matching ActivityRecord field.
+# Column names match the Word template's table header exactly.
 CATEGORY_COLUMNS = {
-    4: "resep_individual",
-    5: "unit_dose_dispensing",
-    6: "monitoring_suhu_kelembaban",
-    7: "serah_terima_narkotika",
-    8: "terima_simpan_fpo",
+    1: "resep_individual",
+    2: "unit_dose_dispensing",
+    3: "monitoring_suhu_kelembaban",
+    4: "serah_terima_narkotika",
+    5: "terima_simpan_fpo",
 }
 
 COLUMN_HEADERS = (
-    "Tanggal",
-    "Hari",
-    "Aktivitas",
-    "Keterangan",
-    "Resep Individual",
-    "Unit Dose Dispensing",
-    "Monitoring Suhu & Kelembaban",
-    "Serah Terima Narkotika Psikotropika",
-    "Terima & Simpan FPO",
+    "TGL",
+    "RESEP INDIVIDUAL",
+    "UNIT DOSE DISPENSING",
+    "MONITORING SUHU DAN KELEMBABAN",
+    "SERAH TERIMA KESESUAIAN STOK NARKOTIKA PSIKOTROPIKA",
+    "MENERIMA &MENYIMPAN PERBEKALAN FARMASI (FPO)",
 )
 
 
@@ -62,9 +57,6 @@ class ActivityPage(QWidget):
 
         for row, record in enumerate(records):
             self.table.setItem(row, DATE_COLUMN_INDEX, self._read_only_item(str(record.day)))
-            self.table.setItem(row, DAY_COLUMN_INDEX, self._read_only_item(record.day_name))
-            self.table.setItem(row, ACTIVITY_COLUMN_INDEX, QTableWidgetItem(record.activity))
-            self.table.setItem(row, NOTES_COLUMN_INDEX, QTableWidgetItem(record.notes))
 
             for column_index, field_name in CATEGORY_COLUMNS.items():
                 value = getattr(record, field_name)
@@ -75,11 +67,7 @@ class ActivityPage(QWidget):
         record = self._records[item.row()]
         column = item.column()
 
-        if column == ACTIVITY_COLUMN_INDEX:
-            record.activity = item.text()
-        elif column == NOTES_COLUMN_INDEX:
-            record.notes = item.text()
-        elif column in CATEGORY_COLUMNS:
+        if column in CATEGORY_COLUMNS:
             setattr(record, CATEGORY_COLUMNS[column], self._parse_count(item.text()))
 
     def _parse_count(self, text: str) -> int:

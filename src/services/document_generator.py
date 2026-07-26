@@ -9,6 +9,7 @@ from docx.text.run import Run
 
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
+from services.summary_calculator import SummaryCalculator
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATE_PATH = PROJECT_ROOT / "templates" / "laporan_kegiatan_farmasi.docx"
@@ -50,6 +51,9 @@ CATEGORY_COLUMNS = {
 
 
 class DocumentGenerator:
+    def __init__(self) -> None:
+        self.summary_calculator = SummaryCalculator()
+
     def generate_docx(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
         print(f"Generated {len(activity_records)} dates")
 
@@ -92,16 +96,14 @@ class DocumentGenerator:
         # 29-31 in a shorter month) are simply left blank, and the TOTAL
         # row is always the table's last row.
         first_data_row_index = HEADER_ROW_COUNT
-        totals = dict.fromkeys(CATEGORY_COLUMNS.values(), 0)
 
         for offset, record in enumerate(activity_records):
             row = activity_table.rows[first_data_row_index + offset]
 
             for column_index, field_name in CATEGORY_COLUMNS.items():
-                value = getattr(record, field_name)
-                row.cells[column_index].text = str(value)
-                totals[field_name] += value
+                row.cells[column_index].text = str(getattr(record, field_name))
 
+        totals = self.summary_calculator.calculate(activity_records)
         total_row = activity_table.rows[-1]
         for column_index, field_name in CATEGORY_COLUMNS.items():
             total_row.cells[column_index].text = str(totals[field_name])

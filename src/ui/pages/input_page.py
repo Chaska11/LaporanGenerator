@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
 
 from services.document_generator import DocumentGenerator
 from services.activity_planner import ActivityPlanner
+from services.employee_repository import EmployeeRepository
+from services.signer_repository import SignerRepository
 from models.input_data import InputData
 from models.holiday import Holiday
 from models.leave import Leave
@@ -62,6 +64,8 @@ class InputPage(QWidget):
 
         self.document_generator = DocumentGenerator()
         self.activity_planner = ActivityPlanner()
+        self.employee_repository = EmployeeRepository()
+        self.signer_repository = SignerRepository()
         self.activity_page = None
 
         layout = QVBoxLayout(self)
@@ -81,6 +85,8 @@ class InputPage(QWidget):
 
         self._connect_signals()
         self._update_quarter()
+        self._update_signer_details()
+        self._update_employee_details()
 
     def _create_period_group(self) -> QGroupBox:
         group_box = QGroupBox("Periode")
@@ -126,12 +132,17 @@ class InputPage(QWidget):
 
         form_layout = QFormLayout(group_box)
 
-        self.signer_name_edit = QLineEdit()
-        self.signer_position_edit = QLineEdit()
-        self.signer_rank_edit = QLineEdit()
-        self.signer_nip_edit = QLineEdit()
+        self.signer_combo = QComboBox()
+        self.signer_combo.addItems([signer.name for signer in self.signer_repository.get_all()])
 
-        form_layout.addRow(QLabel("Nama"), self.signer_name_edit)
+        self.signer_position_edit = QLineEdit()
+        self.signer_position_edit.setReadOnly(True)
+        self.signer_rank_edit = QLineEdit()
+        self.signer_rank_edit.setReadOnly(True)
+        self.signer_nip_edit = QLineEdit()
+        self.signer_nip_edit.setReadOnly(True)
+
+        form_layout.addRow(QLabel("Nama"), self.signer_combo)
         form_layout.addRow(QLabel("Jabatan"), self.signer_position_edit)
         form_layout.addRow(QLabel("Pangkat"), self.signer_rank_edit)
         form_layout.addRow(QLabel("NIP"), self.signer_nip_edit)
@@ -143,13 +154,19 @@ class InputPage(QWidget):
 
         form_layout = QFormLayout(group_box)
 
-        self.employee_name_edit = QLineEdit()
-        self.employee_nip_edit = QLineEdit()
-        self.employee_rank_edit = QLineEdit()
-        self.employee_group_edit = QLineEdit()
-        self.employee_position_edit = QLineEdit()
+        self.employee_combo = QComboBox()
+        self.employee_combo.addItems([employee.name for employee in self.employee_repository.get_all()])
 
-        form_layout.addRow(QLabel("Nama"), self.employee_name_edit)
+        self.employee_nip_edit = QLineEdit()
+        self.employee_nip_edit.setReadOnly(True)
+        self.employee_rank_edit = QLineEdit()
+        self.employee_rank_edit.setReadOnly(True)
+        self.employee_group_edit = QLineEdit()
+        self.employee_group_edit.setReadOnly(True)
+        self.employee_position_edit = QLineEdit()
+        self.employee_position_edit.setReadOnly(True)
+
+        form_layout.addRow(QLabel("Nama"), self.employee_combo)
         form_layout.addRow(QLabel("NIP"), self.employee_nip_edit)
         form_layout.addRow(QLabel("Pangkat"), self.employee_rank_edit)
         form_layout.addRow(QLabel("Golongan"), self.employee_group_edit)
@@ -198,6 +215,8 @@ class InputPage(QWidget):
         self.generate_docx_button.clicked.connect(self._on_generate_docx)
         self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
         self.month_combo.currentIndexChanged.connect(self._update_quarter)
+        self.signer_combo.currentIndexChanged.connect(self._update_signer_details)
+        self.employee_combo.currentIndexChanged.connect(self._update_employee_details)
 
     def set_activity_page(self, activity_page) -> None:
         self.activity_page = activity_page
@@ -213,6 +232,19 @@ class InputPage(QWidget):
         quarter = (month_number - 1) // 3 + 1
         self.quarter_edit.setText(str(quarter))
 
+    def _update_signer_details(self) -> None:
+        signer = self.signer_repository.get_all()[self.signer_combo.currentIndex()]
+        self.signer_position_edit.setText(signer.position)
+        self.signer_rank_edit.setText(signer.rank)
+        self.signer_nip_edit.setText(signer.nip)
+
+    def _update_employee_details(self) -> None:
+        employee = self.employee_repository.get_all()[self.employee_combo.currentIndex()]
+        self.employee_nip_edit.setText(employee.nip)
+        self.employee_rank_edit.setText(employee.rank)
+        self.employee_group_edit.setText(employee.group)
+        self.employee_position_edit.setText(employee.position)
+
     def _get_input_data(self) -> InputData:
         return {
             "month": self.month_combo.currentText(),
@@ -222,11 +254,11 @@ class InputPage(QWidget):
             "holidays": HOLIDAYS,
             "leaves": LEAVES,
             "shifts": SHIFTS,
-            "signer_name": self.signer_name_edit.text(),
+            "signer_name": self.signer_combo.currentText(),
             "signer_position": self.signer_position_edit.text(),
             "signer_rank": self.signer_rank_edit.text(),
             "signer_nip": self.signer_nip_edit.text(),
-            "employee_name": self.employee_name_edit.text(),
+            "employee_name": self.employee_combo.currentText(),
             "employee_nip": self.employee_nip_edit.text(),
             "employee_rank": self.employee_rank_edit.text(),
             "employee_group": self.employee_group_edit.text(),
