@@ -18,22 +18,12 @@ from PySide6.QtWidgets import (
 
 from services.document_generator import DocumentGenerator
 from services.activity_planner import ActivityPlanner
-from services.employee_repository import EmployeeRepository
-from services.signer_repository import SignerRepository
 from models.input_data import InputData
-from models.holiday import Holiday
-from models.leave import Leave
 from models.shift import Shift
 from datetime import date
 
-# Temporary hardcoded domain data so the ActivityPlanner pipeline can be
-# exercised end-to-end before real UI/JSON/SQLite input exists.
-HOLIDAYS = [
-    Holiday(date=date(2026, 1, 1), name="Libur Nasional"),
-]
-LEAVES = [
-    Leave(date=date(2026, 1, 5), leave_type="Cuti"),
-]
+# SHIFTS is still temporary hardcoded data (out of scope for this change);
+# holidays and leaves now come from SettingsPage instead.
 SHIFTS = [
     Shift(date=date(2026, 1, 8), shift_name="Shift Pagi"),
     Shift(date=date(2026, 1, 15), shift_name="Shift Siang"),
@@ -64,9 +54,8 @@ class InputPage(QWidget):
 
         self.document_generator = DocumentGenerator()
         self.activity_planner = ActivityPlanner()
-        self.employee_repository = EmployeeRepository()
-        self.signer_repository = SignerRepository()
         self.activity_page = None
+        self.settings_page = None
 
         layout = QVBoxLayout(self)
 
@@ -85,8 +74,6 @@ class InputPage(QWidget):
 
         self._connect_signals()
         self._update_quarter()
-        self._update_signer_details()
-        self._update_employee_details()
 
     def _create_period_group(self) -> QGroupBox:
         group_box = QGroupBox("Periode")
@@ -133,7 +120,6 @@ class InputPage(QWidget):
         form_layout = QFormLayout(group_box)
 
         self.signer_combo = QComboBox()
-        self.signer_combo.addItems([signer.name for signer in self.signer_repository.get_all()])
 
         self.signer_position_edit = QLineEdit()
         self.signer_position_edit.setReadOnly(True)
@@ -155,7 +141,6 @@ class InputPage(QWidget):
         form_layout = QFormLayout(group_box)
 
         self.employee_combo = QComboBox()
-        self.employee_combo.addItems([employee.name for employee in self.employee_repository.get_all()])
 
         self.employee_nip_edit = QLineEdit()
         self.employee_nip_edit.setReadOnly(True)
@@ -221,6 +206,23 @@ class InputPage(QWidget):
     def set_activity_page(self, activity_page) -> None:
         self.activity_page = activity_page
 
+    def set_settings_page(self, settings_page) -> None:
+        self.settings_page = settings_page
+        self.refresh_master_data()
+
+    def refresh_master_data(self) -> None:
+        if not self.settings_page:
+            return
+
+        self.signer_combo.clear()
+        self.signer_combo.addItems([signer.name for signer in self.settings_page.get_signers()])
+
+        self.employee_combo.clear()
+        self.employee_combo.addItems([employee.name for employee in self.settings_page.get_employees()])
+
+        self._update_signer_details()
+        self._update_employee_details()
+
     def _select_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
 
@@ -233,13 +235,32 @@ class InputPage(QWidget):
         self.quarter_edit.setText(str(quarter))
 
     def _update_signer_details(self) -> None:
-        signer = self.signer_repository.get_all()[self.signer_combo.currentIndex()]
+        signers = self.settings_page.get_signers() if self.settings_page else []
+        index = self.signer_combo.currentIndex()
+
+        if not signers or index < 0:
+            self.signer_position_edit.clear()
+            self.signer_rank_edit.clear()
+            self.signer_nip_edit.clear()
+            return
+
+        signer = signers[index]
         self.signer_position_edit.setText(signer.position)
         self.signer_rank_edit.setText(signer.rank)
         self.signer_nip_edit.setText(signer.nip)
 
     def _update_employee_details(self) -> None:
-        employee = self.employee_repository.get_all()[self.employee_combo.currentIndex()]
+        employees = self.settings_page.get_employees() if self.settings_page else []
+        index = self.employee_combo.currentIndex()
+
+        if not employees or index < 0:
+            self.employee_nip_edit.clear()
+            self.employee_rank_edit.clear()
+            self.employee_group_edit.clear()
+            self.employee_position_edit.clear()
+            return
+
+        employee = employees[index]
         self.employee_nip_edit.setText(employee.nip)
         self.employee_rank_edit.setText(employee.rank)
         self.employee_group_edit.setText(employee.group)
@@ -251,8 +272,8 @@ class InputPage(QWidget):
             "year": self.year_spinbox.value(),
             "document_number": self.document_number_edit.text(),
             "output_folder": self.output_folder_edit.text(),
-            "holidays": HOLIDAYS,
-            "leaves": LEAVES,
+            "holidays": self.settings_page.get_holidays() if self.settings_page else [],
+            "leaves": self.settings_page.get_leaves() if self.settings_page else [],
             "shifts": SHIFTS,
             "signer_name": self.signer_combo.currentText(),
             "signer_position": self.signer_position_edit.text(),

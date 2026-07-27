@@ -1,4 +1,8 @@
+from datetime import date as date_type
+
+from PySide6.QtCore import Qt, QDate
 from PySide6.QtWidgets import (
+    QDateEdit,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -6,9 +10,47 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
+
+from models.holiday import Holiday
+from models.leave import Leave
+from models.employee import Employee
+from models.signer import Signer
+
+# Seed data so the lists aren't empty on first run; user can add/remove freely.
+DEFAULT_HOLIDAYS = [
+    Holiday(date=date_type(2026, 1, 1), name="Libur Nasional"),
+]
+DEFAULT_LEAVES = [
+    Leave(date=date_type(2026, 1, 5), leave_type="Cuti"),
+]
+DEFAULT_EMPLOYEES = [
+    Employee(
+        name="Siti Aminah, S.Farm., Apt.",
+        nip="198505052010012001",
+        rank="Penata Muda",
+        group="III/a",
+        position="Apoteker Ahli Pertama",
+    ),
+]
+DEFAULT_SIGNERS = [
+    Signer(
+        name="dr. Budi Santoso, M.Kes",
+        position="Kepala Instalasi Farmasi",
+        rank="Pembina Tk. I",
+        nip="197001011999031001",
+    ),
+]
+
+DATE_COLUMN_INDEX = 0
+LABEL_COLUMN_INDEX = 1
+
+EMPLOYEE_COLUMNS = ("Nama", "NIP", "Pangkat", "Golongan", "Jabatan")
+SIGNER_COLUMNS = ("Nama", "Jabatan", "Pangkat", "NIP")
 
 
 class SettingsPage(QWidget):
@@ -21,6 +63,10 @@ class SettingsPage(QWidget):
         layout.addWidget(title)
 
         layout.addWidget(self._create_application_group())
+        layout.addWidget(self._create_employee_master_group())
+        layout.addWidget(self._create_signer_master_group())
+        layout.addWidget(self._create_holiday_group())
+        layout.addWidget(self._create_leave_group())
         layout.addWidget(self._create_default_output_group())
 
         layout.addStretch()
@@ -43,6 +89,168 @@ class SettingsPage(QWidget):
         form_layout.addRow(QLabel("Versi"), version_edit)
 
         return group_box
+
+    def _create_employee_master_group(self) -> QGroupBox:
+        group_box = QGroupBox("Master Pegawai")
+
+        layout = QVBoxLayout(group_box)
+
+        self.employee_name_edit = QLineEdit()
+        self.employee_name_edit.setPlaceholderText("Nama")
+        self.employee_nip_edit = QLineEdit()
+        self.employee_nip_edit.setPlaceholderText("NIP")
+        self.employee_rank_edit = QLineEdit()
+        self.employee_rank_edit.setPlaceholderText("Pangkat")
+        self.employee_group_edit = QLineEdit()
+        self.employee_group_edit.setPlaceholderText("Golongan")
+        self.employee_position_edit = QLineEdit()
+        self.employee_position_edit.setPlaceholderText("Jabatan")
+
+        self.add_employee_button = QPushButton("Tambah")
+        self.remove_employee_button = QPushButton("Hapus Terpilih")
+
+        input_row = QHBoxLayout()
+        for field in (
+            self.employee_name_edit,
+            self.employee_nip_edit,
+            self.employee_rank_edit,
+            self.employee_group_edit,
+            self.employee_position_edit,
+        ):
+            input_row.addWidget(field)
+        input_row.addWidget(self.add_employee_button)
+        layout.addLayout(input_row)
+
+        self.employee_table = QTableWidget()
+        self.employee_table.setColumnCount(len(EMPLOYEE_COLUMNS))
+        self.employee_table.setHorizontalHeaderLabels(EMPLOYEE_COLUMNS)
+        layout.addWidget(self.employee_table)
+        layout.addWidget(self.remove_employee_button)
+
+        for employee in DEFAULT_EMPLOYEES:
+            self._add_master_row(
+                self.employee_table,
+                (employee.name, employee.nip, employee.rank, employee.group, employee.position),
+            )
+
+        return group_box
+
+    def _create_signer_master_group(self) -> QGroupBox:
+        group_box = QGroupBox("Master Penandatangan")
+
+        layout = QVBoxLayout(group_box)
+
+        self.signer_name_edit = QLineEdit()
+        self.signer_name_edit.setPlaceholderText("Nama")
+        self.signer_position_edit = QLineEdit()
+        self.signer_position_edit.setPlaceholderText("Jabatan")
+        self.signer_rank_edit = QLineEdit()
+        self.signer_rank_edit.setPlaceholderText("Pangkat")
+        self.signer_nip_edit = QLineEdit()
+        self.signer_nip_edit.setPlaceholderText("NIP")
+
+        self.add_signer_button = QPushButton("Tambah")
+        self.remove_signer_button = QPushButton("Hapus Terpilih")
+
+        input_row = QHBoxLayout()
+        for field in (
+            self.signer_name_edit,
+            self.signer_position_edit,
+            self.signer_rank_edit,
+            self.signer_nip_edit,
+        ):
+            input_row.addWidget(field)
+        input_row.addWidget(self.add_signer_button)
+        layout.addLayout(input_row)
+
+        self.signer_table = QTableWidget()
+        self.signer_table.setColumnCount(len(SIGNER_COLUMNS))
+        self.signer_table.setHorizontalHeaderLabels(SIGNER_COLUMNS)
+        layout.addWidget(self.signer_table)
+        layout.addWidget(self.remove_signer_button)
+
+        for signer in DEFAULT_SIGNERS:
+            self._add_master_row(
+                self.signer_table,
+                (signer.name, signer.position, signer.rank, signer.nip),
+            )
+
+        return group_box
+
+    def _add_master_row(self, table: QTableWidget, values: tuple[str, ...]) -> None:
+        row = table.rowCount()
+        table.insertRow(row)
+
+        for column, value in enumerate(values):
+            item = QTableWidgetItem(value)
+            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            table.setItem(row, column, item)
+
+    def _create_holiday_group(self) -> QGroupBox:
+        group_box = QGroupBox("Hari Libur")
+
+        layout = QVBoxLayout(group_box)
+
+        self.holiday_date_edit = QDateEdit()
+        self.holiday_date_edit.setCalendarPopup(True)
+        self.holiday_date_edit.setDate(QDate.currentDate())
+
+        self.holiday_name_edit = QLineEdit()
+        self.holiday_name_edit.setPlaceholderText("Contoh: Libur Nasional")
+
+        self.add_holiday_button = QPushButton("Tambah")
+        self.remove_holiday_button = QPushButton("Hapus Terpilih")
+
+        input_row = QHBoxLayout()
+        input_row.addWidget(self.holiday_date_edit)
+        input_row.addWidget(self.holiday_name_edit)
+        input_row.addWidget(self.add_holiday_button)
+        layout.addLayout(input_row)
+
+        self.holiday_table = self._create_entry_table()
+        layout.addWidget(self.holiday_table)
+        layout.addWidget(self.remove_holiday_button)
+
+        for holiday in DEFAULT_HOLIDAYS:
+            self._add_entry_row(self.holiday_table, holiday.date, holiday.name)
+
+        return group_box
+
+    def _create_leave_group(self) -> QGroupBox:
+        group_box = QGroupBox("Cuti")
+
+        layout = QVBoxLayout(group_box)
+
+        self.leave_date_edit = QDateEdit()
+        self.leave_date_edit.setCalendarPopup(True)
+        self.leave_date_edit.setDate(QDate.currentDate())
+
+        self.leave_type_edit = QLineEdit()
+        self.leave_type_edit.setPlaceholderText("Contoh: Cuti, Sakit, Dinas Luar")
+
+        self.add_leave_button = QPushButton("Tambah")
+        self.remove_leave_button = QPushButton("Hapus Terpilih")
+
+        input_row = QHBoxLayout()
+        input_row.addWidget(self.leave_date_edit)
+        input_row.addWidget(self.leave_type_edit)
+        input_row.addWidget(self.add_leave_button)
+        layout.addLayout(input_row)
+
+        self.leave_table = self._create_entry_table()
+        layout.addWidget(self.leave_table)
+        layout.addWidget(self.remove_leave_button)
+
+        for leave in DEFAULT_LEAVES:
+            self._add_entry_row(self.leave_table, leave.date, leave.leave_type)
+
+        return group_box
+
+    def _create_entry_table(self) -> QTableWidget:
+        table = QTableWidget()
+        table.setColumnCount(2)
+        table.setHorizontalHeaderLabels(("Tanggal", "Keterangan"))
+        return table
 
     def _create_default_output_group(self) -> QGroupBox:
         group_box = QGroupBox("Lokasi Default Output")
@@ -77,9 +285,148 @@ class SettingsPage(QWidget):
 
     def _connect_signals(self) -> None:
         self.select_default_folder_button.clicked.connect(self._select_default_output_folder)
+        self.add_employee_button.clicked.connect(self._add_employee)
+        self.remove_employee_button.clicked.connect(lambda: self._remove_selected_row(self.employee_table))
+        self.add_signer_button.clicked.connect(self._add_signer)
+        self.remove_signer_button.clicked.connect(lambda: self._remove_selected_row(self.signer_table))
+        self.add_holiday_button.clicked.connect(self._add_holiday)
+        self.remove_holiday_button.clicked.connect(lambda: self._remove_selected_row(self.holiday_table))
+        self.add_leave_button.clicked.connect(self._add_leave)
+        self.remove_leave_button.clicked.connect(lambda: self._remove_selected_row(self.leave_table))
 
     def _select_default_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
 
         if folder:
             self.default_folder_edit.setText(folder)
+
+    def _add_employee(self) -> None:
+        name = self.employee_name_edit.text()
+
+        if not name:
+            return
+
+        self._add_master_row(
+            self.employee_table,
+            (
+                name,
+                self.employee_nip_edit.text(),
+                self.employee_rank_edit.text(),
+                self.employee_group_edit.text(),
+                self.employee_position_edit.text(),
+            ),
+        )
+
+        for field in (
+            self.employee_name_edit,
+            self.employee_nip_edit,
+            self.employee_rank_edit,
+            self.employee_group_edit,
+            self.employee_position_edit,
+        ):
+            field.clear()
+
+    def _add_signer(self) -> None:
+        name = self.signer_name_edit.text()
+
+        if not name:
+            return
+
+        self._add_master_row(
+            self.signer_table,
+            (
+                name,
+                self.signer_position_edit.text(),
+                self.signer_rank_edit.text(),
+                self.signer_nip_edit.text(),
+            ),
+        )
+
+        for field in (
+            self.signer_name_edit,
+            self.signer_position_edit,
+            self.signer_rank_edit,
+            self.signer_nip_edit,
+        ):
+            field.clear()
+
+    def _add_holiday(self) -> None:
+        entry_date = self.holiday_date_edit.date().toPython()
+        name = self.holiday_name_edit.text()
+
+        if not name:
+            return
+
+        self._add_entry_row(self.holiday_table, entry_date, name)
+        self.holiday_name_edit.clear()
+
+    def _add_leave(self) -> None:
+        entry_date = self.leave_date_edit.date().toPython()
+        leave_type = self.leave_type_edit.text()
+
+        if not leave_type:
+            return
+
+        self._add_entry_row(self.leave_table, entry_date, leave_type)
+        self.leave_type_edit.clear()
+
+    def _add_entry_row(self, table: QTableWidget, entry_date: date_type, label: str) -> None:
+        row = table.rowCount()
+        table.insertRow(row)
+
+        date_item = QTableWidgetItem(entry_date.strftime("%d-%m-%Y"))
+        date_item.setData(Qt.UserRole, entry_date)
+        date_item.setFlags(date_item.flags() & ~Qt.ItemIsEditable)
+
+        label_item = QTableWidgetItem(label)
+        label_item.setFlags(label_item.flags() & ~Qt.ItemIsEditable)
+
+        table.setItem(row, DATE_COLUMN_INDEX, date_item)
+        table.setItem(row, LABEL_COLUMN_INDEX, label_item)
+
+    def _remove_selected_row(self, table: QTableWidget) -> None:
+        row = table.currentRow()
+
+        if row >= 0:
+            table.removeRow(row)
+
+    def get_employees(self) -> list[Employee]:
+        return [
+            Employee(
+                name=self.employee_table.item(row, 0).text(),
+                nip=self.employee_table.item(row, 1).text(),
+                rank=self.employee_table.item(row, 2).text(),
+                group=self.employee_table.item(row, 3).text(),
+                position=self.employee_table.item(row, 4).text(),
+            )
+            for row in range(self.employee_table.rowCount())
+        ]
+
+    def get_signers(self) -> list[Signer]:
+        return [
+            Signer(
+                name=self.signer_table.item(row, 0).text(),
+                position=self.signer_table.item(row, 1).text(),
+                rank=self.signer_table.item(row, 2).text(),
+                nip=self.signer_table.item(row, 3).text(),
+            )
+            for row in range(self.signer_table.rowCount())
+        ]
+
+    def get_holidays(self) -> list[Holiday]:
+        return [
+            Holiday(
+                date=self.holiday_table.item(row, DATE_COLUMN_INDEX).data(Qt.UserRole),
+                name=self.holiday_table.item(row, LABEL_COLUMN_INDEX).text(),
+            )
+            for row in range(self.holiday_table.rowCount())
+        ]
+
+    def get_leaves(self) -> list[Leave]:
+        return [
+            Leave(
+                date=self.leave_table.item(row, DATE_COLUMN_INDEX).data(Qt.UserRole),
+                leave_type=self.leave_table.item(row, LABEL_COLUMN_INDEX).text(),
+            )
+            for row in range(self.leave_table.rowCount())
+        ]

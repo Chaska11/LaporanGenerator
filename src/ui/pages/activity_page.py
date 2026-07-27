@@ -1,5 +1,8 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
     QLabel,
     QTableWidget,
     QTableWidgetItem,
@@ -12,7 +15,6 @@ from models.activity_record import ActivityRecord
 DATE_COLUMN_INDEX = 0
 
 # Maps each category column index to the matching ActivityRecord field.
-# Column names match the Word template's table header exactly.
 CATEGORY_COLUMNS = {
     1: "resep_individual",
     2: "unit_dose_dispensing",
@@ -20,8 +22,19 @@ CATEGORY_COLUMNS = {
     4: "serah_terima_narkotika",
     5: "terima_simpan_fpo",
 }
+FIRST_CATEGORY_COLUMN = min(CATEGORY_COLUMNS)
+CATEGORY_COLUMN_COUNT = len(CATEGORY_COLUMNS)
 
+# Short labels for readability; full template wording kept as tooltip.
 COLUMN_HEADERS = (
+    "TGL",
+    "Resep Individual",
+    "UDD",
+    "Monitoring Suhu",
+    "Serah Terima Narkotika",
+    "Terima FPO",
+)
+COLUMN_TOOLTIPS = (
     "TGL",
     "RESEP INDIVIDUAL",
     "UNIT DOSE DISPENSING",
@@ -29,6 +42,13 @@ COLUMN_HEADERS = (
     "SERAH TERIMA KESESUAIAN STOK NARKOTIKA PSIKOTROPIKA",
     "MENERIMA &MENYIMPAN PERBEKALAN FARMASI (FPO)",
 )
+
+# Saturday/Sunday index per Python's date.weekday() (5 = Sat, 6 = Sun).
+WEEKEND_WEEKDAYS = (5, 6)
+
+BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")  # soft dark blue
+BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
+WEEKEND_BACKGROUND_COLOR = QColor("#F0F0F0")  # soft gray
 
 
 class ActivityPage(QWidget):
@@ -43,6 +63,16 @@ class ActivityPage(QWidget):
         self.table = QTableWidget()
         self.table.setColumnCount(len(COLUMN_HEADERS))
         self.table.setHorizontalHeaderLabels(COLUMN_HEADERS)
+        for column, tooltip in enumerate(COLUMN_TOOLTIPS):
+            self.table.horizontalHeaderItem(column).setToolTip(tooltip)
+
+        self.table.verticalHeader().setVisible(False)
+        self.table.setAlternatingRowColors(True)
+        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.table.horizontalHeader().setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.ResizeToContents)
+        for column_index in CATEGORY_COLUMNS:
+            self.table.horizontalHeader().setSectionResizeMode(column_index, QHeaderView.Stretch)
+
         self.table.itemChanged.connect(self._on_item_changed)
         layout.addWidget(self.table)
 
@@ -52,16 +82,37 @@ class ActivityPage(QWidget):
         self._records = records
 
         self.table.blockSignals(True)
+        self.table.clearSpans()
         self.table.setRowCount(0)
         self.table.setRowCount(len(records))
 
         for row, record in enumerate(records):
+            # TGL column always stays its own separate cell, even on a
+            # blocked (holiday/leave) row.
             self.table.setItem(row, DATE_COLUMN_INDEX, self._read_only_item(str(record.day)))
 
-            for column_index, field_name in CATEGORY_COLUMNS.items():
-                value = getattr(record, field_name)
-                self.table.setItem(row, column_index, QTableWidgetItem(str(value)))
+            blocked_label = record.holiday_name or record.leave_type
+            if blocked_label:
+                self._fill_blocked_row(row, blocked_label)
+            else:
+                is_weekend = record.date.weekday() in WEEKEND_WEEKDAYS
+                for column_index, field_name in CATEGORY_COLUMNS.items():
+                    value = getattr(record, field_name)
+                    item = QTableWidgetItem(str(value))
+                    item.setTextAlignment(Qt.AlignCenter)
+                    if is_weekend:
+                        item.setBackground(WEEKEND_BACKGROUND_COLOR)
+                    self.table.setItem(row, column_index, item)
         self.table.blockSignals(False)
+
+    def _fill_blocked_row(self, row: int, label: str) -> None:
+        item = self._read_only_item(label.upper())
+        item.setBackground(BLOCKED_BACKGROUND_COLOR)
+        item.setForeground(BLOCKED_TEXT_COLOR)
+        item.setTextAlignment(Qt.AlignCenter)
+
+        self.table.setItem(row, FIRST_CATEGORY_COLUMN, item)
+        self.table.setSpan(row, FIRST_CATEGORY_COLUMN, 1, CATEGORY_COLUMN_COUNT)
 
     def _on_item_changed(self, item: QTableWidgetItem) -> None:
         record = self._records[item.row()]

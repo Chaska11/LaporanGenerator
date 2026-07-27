@@ -23,6 +23,7 @@ class MainWindow(QMainWindow):
         "Preview",
         "Settings",
     )
+    INPUT_PAGE_INDEX = 1
 
     def __init__(self) -> None:
         super().__init__()
@@ -113,7 +114,11 @@ class MainWindow(QMainWindow):
 
         self.input_page.activity_generated.connect(self.activity_page.load_records)
         self.input_page.set_activity_page(self.activity_page)
+        self.input_page.set_settings_page(self.settings_page)
 
     def _show_page(self, index: int) -> None:
         self.stacked_widget.setCurrentIndex(index)
         self.statusBar().showMessage(self.PAGE_NAMES[index])
+
+        if index == self.INPUT_PAGE_INDEX:
+            self.input_page.refresh_master_data()
