@@ -1,4 +1,5 @@
 from datetime import date as date_type
+from datetime import timedelta
 
 from PySide6.QtCore import Qt, QDate
 from PySide6.QtWidgets import (
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -57,7 +59,15 @@ class SettingsPage(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
-        layout = QVBoxLayout(self)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        outer_layout.addWidget(scroll_area)
+
+        content = QWidget()
+        layout = QVBoxLayout(content)
 
         title = QLabel("Settings")
         layout.addWidget(title)
@@ -72,6 +82,8 @@ class SettingsPage(QWidget):
         layout.addStretch()
 
         layout.addLayout(self._create_buttons())
+
+        scroll_area.setWidget(content)
 
         self._connect_signals()
 
@@ -191,9 +203,13 @@ class SettingsPage(QWidget):
 
         layout = QVBoxLayout(group_box)
 
-        self.holiday_date_edit = QDateEdit()
-        self.holiday_date_edit.setCalendarPopup(True)
-        self.holiday_date_edit.setDate(QDate.currentDate())
+        self.holiday_start_date_edit = QDateEdit()
+        self.holiday_start_date_edit.setCalendarPopup(True)
+        self.holiday_start_date_edit.setDate(QDate.currentDate())
+
+        self.holiday_end_date_edit = QDateEdit()
+        self.holiday_end_date_edit.setCalendarPopup(True)
+        self.holiday_end_date_edit.setDate(QDate.currentDate())
 
         self.holiday_name_edit = QLineEdit()
         self.holiday_name_edit.setPlaceholderText("Contoh: Libur Nasional")
@@ -202,7 +218,10 @@ class SettingsPage(QWidget):
         self.remove_holiday_button = QPushButton("Hapus Terpilih")
 
         input_row = QHBoxLayout()
-        input_row.addWidget(self.holiday_date_edit)
+        input_row.addWidget(QLabel("Dari"))
+        input_row.addWidget(self.holiday_start_date_edit)
+        input_row.addWidget(QLabel("Sampai"))
+        input_row.addWidget(self.holiday_end_date_edit)
         input_row.addWidget(self.holiday_name_edit)
         input_row.addWidget(self.add_holiday_button)
         layout.addLayout(input_row)
@@ -221,9 +240,13 @@ class SettingsPage(QWidget):
 
         layout = QVBoxLayout(group_box)
 
-        self.leave_date_edit = QDateEdit()
-        self.leave_date_edit.setCalendarPopup(True)
-        self.leave_date_edit.setDate(QDate.currentDate())
+        self.leave_start_date_edit = QDateEdit()
+        self.leave_start_date_edit.setCalendarPopup(True)
+        self.leave_start_date_edit.setDate(QDate.currentDate())
+
+        self.leave_end_date_edit = QDateEdit()
+        self.leave_end_date_edit.setCalendarPopup(True)
+        self.leave_end_date_edit.setDate(QDate.currentDate())
 
         self.leave_type_edit = QLineEdit()
         self.leave_type_edit.setPlaceholderText("Contoh: Cuti, Sakit, Dinas Luar")
@@ -232,7 +255,10 @@ class SettingsPage(QWidget):
         self.remove_leave_button = QPushButton("Hapus Terpilih")
 
         input_row = QHBoxLayout()
-        input_row.addWidget(self.leave_date_edit)
+        input_row.addWidget(QLabel("Dari"))
+        input_row.addWidget(self.leave_start_date_edit)
+        input_row.addWidget(QLabel("Sampai"))
+        input_row.addWidget(self.leave_end_date_edit)
         input_row.addWidget(self.leave_type_edit)
         input_row.addWidget(self.add_leave_button)
         layout.addLayout(input_row)
@@ -351,24 +377,50 @@ class SettingsPage(QWidget):
             field.clear()
 
     def _add_holiday(self) -> None:
-        entry_date = self.holiday_date_edit.date().toPython()
         name = self.holiday_name_edit.text()
 
         if not name:
             return
 
-        self._add_entry_row(self.holiday_table, entry_date, name)
+        self._add_entry_range(
+            self.holiday_table,
+            self.holiday_start_date_edit.date().toPython(),
+            self.holiday_end_date_edit.date().toPython(),
+            name,
+        )
         self.holiday_name_edit.clear()
 
     def _add_leave(self) -> None:
-        entry_date = self.leave_date_edit.date().toPython()
         leave_type = self.leave_type_edit.text()
 
         if not leave_type:
             return
 
-        self._add_entry_row(self.leave_table, entry_date, leave_type)
+        self._add_entry_range(
+            self.leave_table,
+            self.leave_start_date_edit.date().toPython(),
+            self.leave_end_date_edit.date().toPython(),
+            leave_type,
+        )
         self.leave_type_edit.clear()
+
+    def _add_entry_range(
+        self,
+        table: QTableWidget,
+        start_date: date_type,
+        end_date: date_type,
+        label: str,
+    ) -> None:
+        # Adds one row per date in [start_date, end_date] with the same
+        # label, so a multi-day holiday/leave can be entered in one go
+        # instead of adding each date separately.
+        if end_date < start_date:
+            start_date, end_date = end_date, start_date
+
+        current_date = start_date
+        while current_date <= end_date:
+            self._add_entry_row(table, current_date, label)
+            current_date += timedelta(days=1)
 
     def _add_entry_row(self, table: QTableWidget, entry_date: date_type, label: str) -> None:
         row = table.rowCount()

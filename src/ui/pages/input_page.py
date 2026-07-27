@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -57,7 +58,15 @@ class InputPage(QWidget):
         self.activity_page = None
         self.settings_page = None
 
-        layout = QVBoxLayout(self)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        outer_layout.addWidget(scroll_area)
+
+        content = QWidget()
+        layout = QVBoxLayout(content)
 
         title = QLabel("Input Laporan")
         layout.addWidget(title)
@@ -71,6 +80,8 @@ class InputPage(QWidget):
         layout.addStretch()
 
         layout.addLayout(self._create_buttons())
+
+        scroll_area.setWidget(content)
 
         self._connect_signals()
         self._update_quarter()
@@ -289,9 +300,33 @@ class InputPage(QWidget):
         }
 
     def _on_generate_activity(self) -> None:
+        self.sync_activity_page()
+
+    def sync_activity_page(self) -> None:
         data = self._get_input_data()
         records = self.activity_planner.build(data)
+        self._restore_entered_counts(records)
         self.activity_generated.emit(records)
+
+    def _restore_entered_counts(self, records: list) -> None:
+        # Rebuilding the calendar (e.g. after adding a new holiday in
+        # Settings) must not wipe numbers the user already typed in for
+        # the same date.
+        if not self.activity_page:
+            return
+
+        previous_by_date = {record.date: record for record in self.activity_page.get_records()}
+
+        for record in records:
+            previous = previous_by_date.get(record.date)
+            if previous is None:
+                continue
+
+            record.resep_individual = previous.resep_individual
+            record.unit_dose_dispensing = previous.unit_dose_dispensing
+            record.monitoring_suhu_kelembaban = previous.monitoring_suhu_kelembaban
+            record.serah_terima_narkotika = previous.serah_terima_narkotika
+            record.terima_simpan_fpo = previous.terima_simpan_fpo
 
     def _on_generate_docx(self) -> None:
         if not self._validate_input():
