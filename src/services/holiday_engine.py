@@ -8,6 +8,6 @@ class HolidayEngine:
 
         for record in records:
             if record.date in holiday_names:
-                record.activity = holiday_names[record.date]
+                record.holiday_name = holiday_names[record.date]
 
         return records

@@ -10,6 +10,12 @@ class ActivityRecord:
     activity: str = ""
     notes: str = ""
 
+    # Ditulis khusus oleh HolidayEngine/LeaveEngine, dipakai ActivityPage
+    # untuk menampilkan baris "blocked" (merge + warna). Terpisah dari
+    # `activity` (yang masih dipakai ShiftEngine) supaya tidak ambigu.
+    holiday_name: str = ""
+    leave_type: str = ""
+
     # Jumlah kegiatan per kategori (sesuai kolom tabel pada template resmi).
     resep_individual: int = 0
     unit_dose_dispensing: int = 0

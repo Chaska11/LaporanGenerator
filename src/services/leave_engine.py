@@ -8,6 +8,6 @@ class LeaveEngine:
 
         for record in records:
             if record.date in leave_types:
-                record.activity = leave_types[record.date]
+                record.leave_type = leave_types[record.date]
 
         return records

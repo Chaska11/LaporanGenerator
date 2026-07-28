@@ -1,9 +1,10 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QLabel,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -51,6 +52,35 @@ BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
 WEEKEND_BACKGROUND_COLOR = QColor("#F0F0F0")  # soft gray
 
 
+class ArrowKeyNavigationDelegate(QStyledItemDelegate):
+    """Commits the current edit and moves to the next cell on arrow keys,
+    instead of requiring Enter first."""
+
+    ARROW_KEY_OFFSETS = {
+        Qt.Key_Left: (0, -1),
+        Qt.Key_Right: (0, 1),
+        Qt.Key_Up: (-1, 0),
+        Qt.Key_Down: (1, 0),
+    }
+
+    def eventFilter(self, editor, event) -> bool:
+        if event.type() == QEvent.KeyPress and event.key() in self.ARROW_KEY_OFFSETS:
+            table = self.parent()
+            current = table.currentIndex()
+            row_offset, column_offset = self.ARROW_KEY_OFFSETS[event.key()]
+            target_row = current.row() + row_offset
+            target_column = current.column() + column_offset
+
+            self.commitData.emit(editor)
+            self.closeEditor.emit(editor)
+
+            if 0 <= target_row < table.rowCount() and 0 <= target_column < table.columnCount():
+                table.setCurrentCell(target_row, target_column)
+            return True
+
+        return super().eventFilter(editor, event)
+
+
 class ActivityPage(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -79,6 +109,7 @@ class ActivityPage(QWidget):
             self.table.horizontalHeader().setSectionResizeMode(column_index, QHeaderView.Stretch)
 
         self.table.itemChanged.connect(self._on_item_changed)
+        self.table.setItemDelegate(ArrowKeyNavigationDelegate(self.table))
         layout.addWidget(self.table)
 
         self._records: list[ActivityRecord] = []

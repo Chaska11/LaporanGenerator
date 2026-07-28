@@ -1,15 +1,17 @@
 from datetime import date as date_type
 from datetime import timedelta
 
-from PySide6.QtCore import Qt, QDate
+from PySide6.QtCore import Qt, QDate, Signal
 from PySide6.QtWidgets import (
     QDateEdit,
+    QDialog,
     QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QTableWidget,
@@ -22,6 +24,7 @@ from models.holiday import Holiday
 from models.leave import Leave
 from models.employee import Employee
 from models.signer import Signer
+from ui.multi_date_dialog import MultiDateDialog
 
 # Seed data so the lists aren't empty on first run; user can add/remove freely.
 DEFAULT_HOLIDAYS = [
@@ -56,6 +59,8 @@ SIGNER_COLUMNS = ("Nama", "Jabatan", "Pangkat", "NIP")
 
 
 class SettingsPage(QWidget):
+    settings_saved = Signal()
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
@@ -215,6 +220,7 @@ class SettingsPage(QWidget):
         self.holiday_name_edit.setPlaceholderText("Contoh: Libur Nasional")
 
         self.add_holiday_button = QPushButton("Tambah")
+        self.pick_holiday_dates_button = QPushButton("Pilih Tanggal")
         self.remove_holiday_button = QPushButton("Hapus Terpilih")
 
         input_row = QHBoxLayout()
@@ -224,6 +230,7 @@ class SettingsPage(QWidget):
         input_row.addWidget(self.holiday_end_date_edit)
         input_row.addWidget(self.holiday_name_edit)
         input_row.addWidget(self.add_holiday_button)
+        input_row.addWidget(self.pick_holiday_dates_button)
         layout.addLayout(input_row)
 
         self.holiday_table = self._create_entry_table()
@@ -252,6 +259,7 @@ class SettingsPage(QWidget):
         self.leave_type_edit.setPlaceholderText("Contoh: Cuti, Sakit, Dinas Luar")
 
         self.add_leave_button = QPushButton("Tambah")
+        self.pick_leave_dates_button = QPushButton("Pilih Tanggal")
         self.remove_leave_button = QPushButton("Hapus Terpilih")
 
         input_row = QHBoxLayout()
@@ -261,6 +269,7 @@ class SettingsPage(QWidget):
         input_row.addWidget(self.leave_end_date_edit)
         input_row.addWidget(self.leave_type_edit)
         input_row.addWidget(self.add_leave_button)
+        input_row.addWidget(self.pick_leave_dates_button)
         layout.addLayout(input_row)
 
         self.leave_table = self._create_entry_table()
@@ -302,10 +311,10 @@ class SettingsPage(QWidget):
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        save_button = QPushButton("Simpan Pengaturan")
+        self.save_settings_button = QPushButton("Simpan Pengaturan")
 
         buttons_layout.addStretch()
-        buttons_layout.addWidget(save_button)
+        buttons_layout.addWidget(self.save_settings_button)
 
         return buttons_layout
 
@@ -316,9 +325,16 @@ class SettingsPage(QWidget):
         self.add_signer_button.clicked.connect(self._add_signer)
         self.remove_signer_button.clicked.connect(lambda: self._remove_selected_row(self.signer_table))
         self.add_holiday_button.clicked.connect(self._add_holiday)
+        self.pick_holiday_dates_button.clicked.connect(self._pick_holiday_dates)
         self.remove_holiday_button.clicked.connect(lambda: self._remove_selected_row(self.holiday_table))
         self.add_leave_button.clicked.connect(self._add_leave)
+        self.pick_leave_dates_button.clicked.connect(self._pick_leave_dates)
         self.remove_leave_button.clicked.connect(lambda: self._remove_selected_row(self.leave_table))
+        self.save_settings_button.clicked.connect(self._on_save_settings)
+
+    def _on_save_settings(self) -> None:
+        self.settings_saved.emit()
+        QMessageBox.information(self, "Tersimpan", "Pengaturan berhasil disimpan.")
 
     def _select_default_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
@@ -421,6 +437,34 @@ class SettingsPage(QWidget):
         while current_date <= end_date:
             self._add_entry_row(table, current_date, label)
             current_date += timedelta(days=1)
+
+    def _pick_holiday_dates(self) -> None:
+        name = self.holiday_name_edit.text()
+
+        if not name:
+            return
+
+        reference_date = self.holiday_start_date_edit.date().toPython()
+        dialog = MultiDateDialog(reference_date.year, reference_date.month, self)
+
+        if dialog.exec() == QDialog.Accepted:
+            for entry_date in dialog.selected_dates():
+                self._add_entry_row(self.holiday_table, entry_date, name)
+            self.holiday_name_edit.clear()
+
+    def _pick_leave_dates(self) -> None:
+        leave_type = self.leave_type_edit.text()
+
+        if not leave_type:
+            return
+
+        reference_date = self.leave_start_date_edit.date().toPython()
+        dialog = MultiDateDialog(reference_date.year, reference_date.month, self)
+
+        if dialog.exec() == QDialog.Accepted:
+            for entry_date in dialog.selected_dates():
+                self._add_entry_row(self.leave_table, entry_date, leave_type)
+            self.leave_type_edit.clear()
 
     def _add_entry_row(self, table: QTableWidget, entry_date: date_type, label: str) -> None:
         row = table.rowCount()
