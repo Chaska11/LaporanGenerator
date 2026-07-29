@@ -47,9 +47,14 @@ COLUMN_TOOLTIPS = (
 # Saturday/Sunday index per Python's date.weekday() (5 = Sat, 6 = Sun).
 WEEKEND_WEEKDAYS = (5, 6)
 
+# All colors are explicit (not left to the OS theme/palette), so text
+# stays readable regardless of light/dark mode on the user's computer.
+NORMAL_TEXT_COLOR = QColor("#000000")
+BASE_ROW_COLOR = QColor("#FFFFFF")
+ALTERNATE_ROW_COLOR = QColor("#EFEFEF")
+WEEKEND_BACKGROUND_COLOR = QColor("#D8E1EF")
 BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")  # soft dark blue
 BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
-WEEKEND_BACKGROUND_COLOR = QColor("#F0F0F0")  # soft gray
 
 
 class ArrowKeyNavigationDelegate(QStyledItemDelegate):
@@ -97,7 +102,6 @@ class ActivityPage(QWidget):
             self.table.horizontalHeaderItem(column).setToolTip(tooltip)
 
         self.table.verticalHeader().setVisible(False)
-        self.table.setAlternatingRowColors(True)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(
             QAbstractItemView.DoubleClicked
@@ -123,27 +127,29 @@ class ActivityPage(QWidget):
         self.table.setRowCount(len(records))
 
         for row, record in enumerate(records):
+            row_color = ALTERNATE_ROW_COLOR if row % 2 == 1 else BASE_ROW_COLOR
+            is_weekend = record.date.weekday() in WEEKEND_WEEKDAYS
+            cell_color = WEEKEND_BACKGROUND_COLOR if is_weekend else row_color
+
             # TGL column always stays its own separate cell, even on a
             # blocked (holiday/leave) row.
-            self.table.setItem(row, DATE_COLUMN_INDEX, self._read_only_item(str(record.day)))
+            self.table.setItem(row, DATE_COLUMN_INDEX, self._read_only_item(str(record.day), cell_color))
 
             blocked_label = record.holiday_name or record.leave_type
             if blocked_label:
                 self._fill_blocked_row(row, blocked_label)
             else:
-                is_weekend = record.date.weekday() in WEEKEND_WEEKDAYS
                 for column_index, field_name in CATEGORY_COLUMNS.items():
                     value = getattr(record, field_name)
                     item = QTableWidgetItem(str(value))
                     item.setTextAlignment(Qt.AlignCenter)
-                    if is_weekend:
-                        item.setBackground(WEEKEND_BACKGROUND_COLOR)
+                    item.setForeground(NORMAL_TEXT_COLOR)
+                    item.setBackground(cell_color)
                     self.table.setItem(row, column_index, item)
         self.table.blockSignals(False)
 
     def _fill_blocked_row(self, row: int, label: str) -> None:
-        item = self._read_only_item(label.upper())
-        item.setBackground(BLOCKED_BACKGROUND_COLOR)
+        item = self._read_only_item(label.upper(), BLOCKED_BACKGROUND_COLOR)
         item.setForeground(BLOCKED_TEXT_COLOR)
         item.setTextAlignment(Qt.AlignCenter)
 
@@ -166,7 +172,9 @@ class ActivityPage(QWidget):
     def get_records(self) -> list[ActivityRecord]:
         return self._records
 
-    def _read_only_item(self, text: str) -> QTableWidgetItem:
+    def _read_only_item(self, text: str, background: QColor) -> QTableWidgetItem:
         item = QTableWidgetItem(text)
         item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+        item.setForeground(NORMAL_TEXT_COLOR)
+        item.setBackground(background)
         return item

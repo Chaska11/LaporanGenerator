@@ -1,4 +1,5 @@
 import re
+import subprocess
 from pathlib import Path
 
 from docx import Document
@@ -74,8 +75,63 @@ class DocumentGenerator:
 
         return output_path
 
-    def generate_pdf(self, data: InputData) -> None:
-        print(data)
+    def generate_pdf(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
+        docx_path = self.generate_docx(data, activity_records)
+        return self._convert_to_pdf(docx_path)
+
+    def _convert_to_pdf(self, docx_path: Path) -> Path:
+        pdf_path = docx_path.with_suffix(".pdf")
+
+        if self._convert_with_word(docx_path, pdf_path):
+            print(f"PDF saved to: {pdf_path} (via Microsoft Word)")
+            return pdf_path
+
+        if self._convert_with_libreoffice(docx_path, pdf_path):
+            print(f"PDF saved to: {pdf_path} (via LibreOffice)")
+            return pdf_path
+
+        raise RuntimeError(
+            "Gagal membuat PDF: Microsoft Word maupun LibreOffice tidak "
+            "ditemukan/berhasil digunakan di komputer ini. Instal salah "
+            "satu untuk mengaktifkan fitur Generate PDF."
+        )
+
+    def _convert_with_word(self, docx_path: Path, pdf_path: Path) -> bool:
+        # Uses MS Word (via docx2pdf) if it's already installed, since
+        # that's the most likely option to already exist on office
+        # computers, with no extra install needed.
+        try:
+            from docx2pdf import convert
+        except ImportError:
+            return False
+
+        try:
+            convert(str(docx_path), str(pdf_path))
+        except Exception:
+            return False
+
+        return pdf_path.exists()
+
+    def _convert_with_libreoffice(self, docx_path: Path, pdf_path: Path) -> bool:
+        try:
+            result = subprocess.run(
+                [
+                    "soffice",
+                    "--headless",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    str(docx_path.parent),
+                    str(docx_path),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        except FileNotFoundError:
+            return False
+
+        return result.returncode == 0 and pdf_path.exists()
 
     def _generate_output_filename(self, data: InputData) -> str:
         month_number = MONTHS.index(data["month"]) + 1

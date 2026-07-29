@@ -355,7 +355,30 @@ class InputPage(QWidget):
             return
 
         data = self._get_input_data()
-        self.document_generator.generate_pdf(data)
+        activity_records = self.activity_page.get_records() if self.activity_page else []
+
+        try:
+            output_path = self.document_generator.generate_pdf(data, activity_records)
+        except Exception as error:
+            QMessageBox.critical(
+                self,
+                "Generate Gagal",
+                f"Gagal membuat dokumen.\n\n{error}",
+            )
+        else:
+            QMessageBox.information(
+                self,
+                "Generate Berhasil",
+                f"Dokumen berhasil dibuat.\n\nLokasi:\n{output_path}",
+            )
+
+    def get_current_data(self) -> tuple:
+        data = self._get_input_data()
+        activity_records = self.activity_page.get_records() if self.activity_page else []
+        return data, activity_records
+
+    def validate_input(self) -> bool:
+        return self._validate_input()
 
     def _validate_input(self) -> bool:
         if not self.output_folder_edit.text():
