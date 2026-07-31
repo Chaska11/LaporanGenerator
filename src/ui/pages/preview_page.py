@@ -1,3 +1,6 @@
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -43,6 +46,18 @@ BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")
 BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
 
 
+def open_file_natively(path: Path) -> None:
+    """Open a file with the OS default app. Uses the native system launcher
+    (`open` on macOS) instead of scripting Microsoft Word via AppleScript,
+    which would trigger macOS automation permission prompts."""
+    if sys.platform == "darwin":
+        subprocess.run(["open", str(path)], check=False)
+    elif os.name == "nt":
+        os.startfile(str(path))
+    else:
+        subprocess.run(["xdg-open", str(path)], check=False)
+
+
 class PreviewPage(QWidget):
     def __init__(
         self,
@@ -57,6 +72,7 @@ class PreviewPage(QWidget):
         self.document_generator = document_generator
         self.app_settings_repository = app_settings_repository
         self._last_save_dir: str = ""
+        self._last_generated: Path | None = None
         self._pdf_document: QPdfDocument | None = None
 
         layout = QVBoxLayout(self)
@@ -100,16 +116,20 @@ class PreviewPage(QWidget):
         self.docx_button = QPushButton("Generate DOCX")
         self.pdf_button = QPushButton("Generate PDF")
         self.pdf_button.setObjectName("primary")
+        self.open_button = QPushButton("Buka Dokumen")
+        self.open_button.setEnabled(False)
 
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.docx_button)
         buttons_layout.addWidget(self.pdf_button)
+        buttons_layout.addWidget(self.open_button)
 
         return buttons_layout
 
     def _connect_signals(self) -> None:
         self.docx_button.clicked.connect(self._on_generate_docx)
         self.pdf_button.clicked.connect(self._on_generate_pdf)
+        self.open_button.clicked.connect(self._on_open_document)
 
     def _create_content_preview_widget(self) -> QWidget:
         container = QScrollArea()
@@ -174,7 +194,12 @@ class PreviewPage(QWidget):
             QMessageBox.critical(self, "Generate Gagal", f"Gagal membuat dokumen.\n\n{error}")
             return
 
-        self._show_preview_for_docx(data, records)
+        self._last_generated = target
+        self.open_button.setEnabled(True)
+        # Native in-memory preview only — never invoke Microsoft Word in the
+        # background (macOS treats that as automation and prompts for
+        # permission).
+        self._show_content_preview()
         self.status_label.setText(f"DOCX tersimpan:\n{target}")
         QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{target}")
 
@@ -193,7 +218,7 @@ class PreviewPage(QWidget):
             self.document_generator.generate_pdf(data, records, target)
         except Exception as error:
             self._show_content_preview()
-            self.status_label.setText("Preview dokumen memerlukan Microsoft Word/LibreOffice; dokumen DOCX tetap tersimpan.")
+            self.status_label.setText("Gagal membuat PDF (LibreOffice diperlukan); DOCX tetap tersimpan.")
             QMessageBox.critical(
                 self,
                 "Generate Gagal",
@@ -201,18 +226,19 @@ class PreviewPage(QWidget):
             )
             return
 
+        self._last_generated = target
+        self.open_button.setEnabled(True)
         self._show_pdf_preview(target)
         self.status_label.setText(f"PDF tersimpan:\n{target}")
         QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{target}")
 
-    def _show_preview_for_docx(self, data, records) -> None:
-        try:
-            pdf_path = self.document_generator.preview_pdf(data, records)
-        except Exception:
-            self._show_content_preview()
-            self.status_label.setText("Preview dokumen memerlukan Microsoft Word/LibreOffice; dokumen DOCX tetap tersimpan.")
-        else:
-            self._show_pdf_preview(pdf_path)
+    def _on_open_document(self) -> None:
+        if self._last_generated is None or not self._last_generated.exists():
+            self.open_button.setEnabled(False)
+            return
+
+        # Native OS launcher; no AppleScript / cross-app automation.
+        open_file_natively(self._last_generated)
 
     def _show_pdf_preview(self, pdf_path: Path) -> None:
         self._pdf_document = QPdfDocument(self)

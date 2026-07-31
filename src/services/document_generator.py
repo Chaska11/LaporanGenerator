@@ -1,11 +1,14 @@
 import logging
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from docx import Document
 from docx.document import Document as DocxDocument
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 from docx.text.run import Run
@@ -96,56 +99,47 @@ class DocumentGenerator:
         if pdf_path is None:
             pdf_path = docx_path.with_suffix(".pdf")
 
-        if self._convert_with_word(docx_path, pdf_path):
-            log.info("PDF saved to: %s (via Microsoft Word)", pdf_path)
-            return pdf_path
-
         if self._convert_with_libreoffice(docx_path, pdf_path):
             log.info("PDF saved to: %s (via LibreOffice)", pdf_path)
             return pdf_path
 
         raise RuntimeError(
-            "Gagal membuat PDF: Microsoft Word maupun LibreOffice tidak "
-            "ditemukan/berhasil digunakan di komputer ini. Instal salah "
-            "satu untuk mengaktifkan fitur Generate PDF."
+            "Gagal membuat PDF: LibreOffice tidak ditemukan/berhasil "
+            "digunakan di komputer ini. Instal LibreOffice untuk mengaktifkan "
+            "fitur Generate PDF.\n\n"
+            "Microsoft Word tidak lagi dipakai untuk konversi PDF karena "
+            "otomatisasi AppleScript memicu prompt izin keamanan macOS."
         )
 
-    def _convert_with_word(self, docx_path: Path, pdf_path: Path) -> bool:
-        # Uses MS Word (via docx2pdf) if it's already installed, since
-        # that's the most likely option to already exist on office
-        # computers, with no extra install needed.
-        try:
-            from docx2pdf import convert
-        except ImportError:
-            return False
-
-        try:
-            convert(str(docx_path), str(pdf_path))
-        except Exception:
-            return False
-
-        return pdf_path.exists()
-
     def _convert_with_libreoffice(self, docx_path: Path, pdf_path: Path) -> bool:
-        try:
-            result = subprocess.run(
-                [
-                    "soffice",
-                    "--headless",
-                    "--convert-to",
-                    "pdf",
-                    "--outdir",
-                    str(docx_path.parent),
-                    str(docx_path),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-        except FileNotFoundError:
-            return False
+        candidates = ["soffice"]
+        if sys.platform == "darwin":
+            candidates.append("/Applications/LibreOffice.app/Contents/MacOS/soffice")
 
-        return result.returncode == 0 and pdf_path.exists()
+        for command in candidates:
+            try:
+                result = subprocess.run(
+                    [
+                        command,
+                        "--headless",
+                        "--convert-to",
+                        "pdf",
+                        "--outdir",
+                        str(docx_path.parent),
+                        str(docx_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+            except FileNotFoundError:
+                continue
+            except subprocess.TimeoutExpired:
+                continue
+
+            return result.returncode == 0 and pdf_path.exists()
+
+        return False
 
     def output_filename(self, data: InputData) -> str:
         month_number = MONTHS.index(data["month"]) + 1
@@ -186,7 +180,11 @@ class DocumentGenerator:
         totals = self.summary_calculator.calculate(activity_records)
         total_row = activity_table.rows[-1]
         for column_index, field_name in CATEGORY_COLUMNS.items():
-            total_row.cells[column_index].text = str(totals[field_name])
+            self._set_cell_text(total_row.cells[column_index], str(totals[field_name]))
+
+        # Normalize every cell (TGL column, data, status labels, TOTAL row,
+        # headers) to centered alignment, horizontally and vertically.
+        self._center_all_cells(activity_table)
 
     @staticmethod
     def _status_label(record: ActivityRecord) -> str:
@@ -209,6 +207,22 @@ class DocumentGenerator:
         else:
             paragraph.add_run(text)
 
+    @staticmethod
+    def _center_all_cells(table: Table) -> None:
+        for row in table.rows:
+            seen = set()
+            for cell in row.cells:
+                tc = cell._tc
+                if id(tc) in seen:
+                    continue  # merged cell already processed
+                seen.add(id(tc))
+                for paragraph in cell.paragraphs:
+                    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                try:
+                    cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+                except Exception:
+                    pass
+
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         placeholder_data = self._build_placeholder_data(data)
         self._replace_paragraphs(document.paragraphs, placeholder_data)
@@ -223,8 +237,9 @@ class DocumentGenerator:
             "tahun": str(data["year"]),
             "triwulan": QUARTER_ROMAN[data["quarter"]],
             "tanggal_ttd": str(data["signing_date"]),
-            # Signatory name must be strictly UPPERCASE in the official doc.
-            "nama_penandatangan": str(data["signer_name"]).upper(),
+            # Signatory name is preserved exactly as entered (titles such as
+            # "dr.", "M.Gizi", "Ph.D." must keep their original casing).
+            "nama_penandatangan": str(data["signer_name"]),
             "jabatan_penandatangan": str(data["signer_position"]),
             "pangkat_penandatangan": str(data["signer_rank"]),
             "nip_penandatangan": str(data["signer_nip"]),

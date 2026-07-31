@@ -94,7 +94,7 @@ def test_generate_pdf_failure_shows_fallback(qapp, db, monkeypatch):
 
     page._on_generate_pdf()
     assert page.preview_stack.currentIndex() == 1
-    assert "Preview dokumen memerlukan" in page.status_label.text()
+    assert "DOCX tetap tersimpan" in page.status_label.text()
 
 
 def test_generate_pdf_success_shows_real_preview(qapp, db, monkeypatch, tmp_path):

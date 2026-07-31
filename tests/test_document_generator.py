@@ -86,7 +86,7 @@ def test_generate_docx_writes_file_and_replaces_placeholders(tmp_path):
     texts = _all_paragraphs(document)
 
     assert any("31 Juli 2026" in text for text in texts)
-    assert any("DR. BUDI SANTOSO, M.KES" in text for text in texts)
+    assert any("dr. Budi Santoso, M.Kes" in text for text in texts)
     assert any("Siti Aminah, S.Farm., Apt." in text for text in texts)
     assert any("Triwulan III" in text for text in texts)
 
