@@ -83,6 +83,16 @@ class MainWindow(QMainWindow):
         self.activity_button = QPushButton(self.PAGE_NAMES[3])
         self.preview_button = QPushButton(self.PAGE_NAMES[4])
 
+        self.sidebar_buttons = (
+            self.dashboard_button,
+            self.settings_button,
+            self.input_button,
+            self.activity_button,
+            self.preview_button,
+        )
+        for button in self.sidebar_buttons:
+            button.setCheckable(True)
+
         sidebar_layout.addWidget(self.dashboard_button)
         sidebar_layout.addWidget(self.settings_button)
         sidebar_layout.addWidget(self.input_button)
@@ -126,6 +136,9 @@ class MainWindow(QMainWindow):
     def _show_page(self, index: int) -> None:
         self.stacked_widget.setCurrentIndex(index)
         self.statusBar().showMessage(self.PAGE_NAMES[index])
+
+        for button_index, button in enumerate(self.sidebar_buttons):
+            button.setChecked(button_index == index)
 
         if index == self.INPUT_PAGE_INDEX:
             self.input_page.refresh_master_data()

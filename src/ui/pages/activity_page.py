@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from models.activity_record import ActivityRecord
+from services.summary_calculator import SummaryCalculator
 
 DATE_COLUMN_INDEX = 0
 
@@ -55,6 +56,7 @@ ALTERNATE_ROW_COLOR = QColor("#EFEFEF")
 WEEKEND_BACKGROUND_COLOR = QColor("#D8E1EF")
 BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")  # soft dark blue
 BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
+TOTAL_BACKGROUND_COLOR = QColor("#D9D9D9")  # medium gray, distinct from data rows
 
 
 class ArrowKeyNavigationDelegate(QStyledItemDelegate):
@@ -117,6 +119,7 @@ class ActivityPage(QWidget):
         layout.addWidget(self.table)
 
         self._records: list[ActivityRecord] = []
+        self.summary_calculator = SummaryCalculator()
 
     def load_records(self, records: list[ActivityRecord]) -> None:
         self._records = records
@@ -124,7 +127,7 @@ class ActivityPage(QWidget):
         self.table.blockSignals(True)
         self.table.clearSpans()
         self.table.setRowCount(0)
-        self.table.setRowCount(len(records))
+        self.table.setRowCount(len(records) + 1)  # +1 for the live TOTAL row
 
         for row, record in enumerate(records):
             row_color = ALTERNATE_ROW_COLOR if row % 2 == 1 else BASE_ROW_COLOR
@@ -146,7 +149,30 @@ class ActivityPage(QWidget):
                     item.setForeground(NORMAL_TEXT_COLOR)
                     item.setBackground(cell_color)
                     self.table.setItem(row, column_index, item)
+
+        self._render_total_row()
         self.table.blockSignals(False)
+
+    def _render_total_row(self) -> None:
+        # Mirrors DocumentGenerator's TOTAL row so the user sees, live,
+        # exactly what will end up in the generated Word document.
+        total_row = len(self._records)
+        totals = self.summary_calculator.calculate(self._records)
+
+        label_item = self._read_only_item("TOTAL", TOTAL_BACKGROUND_COLOR)
+        self._make_bold(label_item)
+        self.table.setItem(total_row, DATE_COLUMN_INDEX, label_item)
+
+        for column_index, field_name in CATEGORY_COLUMNS.items():
+            item = self._read_only_item(str(totals[field_name]), TOTAL_BACKGROUND_COLOR)
+            item.setTextAlignment(Qt.AlignCenter)
+            self._make_bold(item)
+            self.table.setItem(total_row, column_index, item)
+
+    def _make_bold(self, item: QTableWidgetItem) -> None:
+        font = item.font()
+        font.setBold(True)
+        item.setFont(font)
 
     def _fill_blocked_row(self, row: int, label: str) -> None:
         item = self._read_only_item(label.upper(), BLOCKED_BACKGROUND_COLOR)
@@ -157,11 +183,21 @@ class ActivityPage(QWidget):
         self.table.setSpan(row, FIRST_CATEGORY_COLUMN, 1, CATEGORY_COLUMN_COUNT)
 
     def _on_item_changed(self, item: QTableWidgetItem) -> None:
-        record = self._records[item.row()]
+        row = item.row()
+
+        # The TOTAL row itself is read-only, so this only ever fires for
+        # real data rows.
+        if row >= len(self._records):
+            return
+
+        record = self._records[row]
         column = item.column()
 
         if column in CATEGORY_COLUMNS:
             setattr(record, CATEGORY_COLUMNS[column], self._parse_count(item.text()))
+            self.table.blockSignals(True)
+            self._render_total_row()
+            self.table.blockSignals(False)
 
     def _parse_count(self, text: str) -> int:
         try:
