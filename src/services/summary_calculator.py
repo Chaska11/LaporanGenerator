@@ -1,13 +1,5 @@
 from models.activity_record import ActivityRecord
-
-# Same category fields as the Word template's 5 numeric columns.
-CATEGORY_FIELDS = (
-    "resep_individual",
-    "unit_dose_dispensing",
-    "monitoring_suhu_kelembaban",
-    "serah_terima_narkotika",
-    "terima_simpan_fpo",
-)
+from utils.constants import CATEGORY_FIELDS
 
 
 class SummaryCalculator:

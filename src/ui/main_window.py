@@ -8,11 +8,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from services.activity_planner import ActivityPlanner
+from services.app_settings_repository import AppSettingsRepository
+from services.document_generator import DocumentGenerator
+from services.employee_repository import EmployeeRepository
+from services.holiday_repository import HolidayRepository
+from services.leave_repository import LeaveRepository
+from services.signer_repository import SignerRepository
 from ui.pages.activity_page import ActivityPage
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.input_page import InputPage
 from ui.pages.preview_page import PreviewPage
 from ui.pages.settings_page import SettingsPage
+from utils.report_state import ReportState
 
 
 class MainWindow(QMainWindow):
@@ -30,11 +38,22 @@ class MainWindow(QMainWindow):
     SETTINGS_PAGE_INDEX = 1
     INPUT_PAGE_INDEX = 2
     ACTIVITY_PAGE_INDEX = 3
+    PREVIEW_PAGE_INDEX = 4
 
     def __init__(self) -> None:
         super().__init__()
 
         self.setWindowTitle("Laporan Generator")
+
+        self.report_state = ReportState()
+
+        self.employee_repository = EmployeeRepository()
+        self.signer_repository = SignerRepository()
+        self.holiday_repository = HolidayRepository()
+        self.leave_repository = LeaveRepository()
+        self.app_settings_repository = AppSettingsRepository()
+        self.document_generator = DocumentGenerator()
+        self.activity_planner = ActivityPlanner()
 
         self._create_pages()
         self._create_ui()
@@ -45,11 +64,31 @@ class MainWindow(QMainWindow):
         self._show_page(0)
 
     def _create_pages(self) -> None:
-        self.dashboard_page = DashboardPage()
-        self.settings_page = SettingsPage()
-        self.input_page = InputPage()
+        self.dashboard_page = DashboardPage(
+            self.employee_repository,
+            self.signer_repository,
+            self.holiday_repository,
+            self.leave_repository,
+        )
+        self.settings_page = SettingsPage(
+            self.employee_repository,
+            self.signer_repository,
+            self.holiday_repository,
+            self.leave_repository,
+            self.app_settings_repository,
+        )
+        self.input_page = InputPage(
+            self.employee_repository,
+            self.signer_repository,
+            self.holiday_repository,
+            self.leave_repository,
+            self.app_settings_repository,
+            self.report_state,
+            self.document_generator,
+            self.activity_planner,
+        )
         self.activity_page = ActivityPage()
-        self.preview_page = PreviewPage()
+        self.preview_page = PreviewPage(self.report_state, self.document_generator)
 
     def _create_ui(self) -> None:
         central_widget = QWidget()
@@ -129,12 +168,9 @@ class MainWindow(QMainWindow):
         self.preview_action.triggered.connect(lambda: self._show_page(4))
 
         self.input_page.activity_generated.connect(self.activity_page.load_records)
-        self.input_page.set_activity_page(self.activity_page)
-        self.input_page.set_settings_page(self.settings_page)
+        self.settings_page.settings_saved.connect(self.input_page.refresh_master_data)
         self.settings_page.settings_saved.connect(self.input_page.sync_activity_page)
-        self.preview_page.set_input_page(self.input_page)
 
-        self.dashboard_page.set_settings_page(self.settings_page)
         self.dashboard_page.go_settings_button.clicked.connect(lambda: self._show_page(self.SETTINGS_PAGE_INDEX))
         self.dashboard_page.go_input_button.clicked.connect(lambda: self._show_page(self.INPUT_PAGE_INDEX))
 
@@ -149,5 +185,5 @@ class MainWindow(QMainWindow):
             self.dashboard_page.refresh_summary()
         elif index == self.INPUT_PAGE_INDEX:
             self.input_page.refresh_master_data()
-        elif index == self.ACTIVITY_PAGE_INDEX:
+        elif index in (self.ACTIVITY_PAGE_INDEX, self.PREVIEW_PAGE_INDEX):
             self.input_page.sync_activity_page()

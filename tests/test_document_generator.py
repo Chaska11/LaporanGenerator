@@ -1,0 +1,131 @@
+from datetime import date
+from pathlib import Path
+
+from docx import Document
+
+from models.activity_record import ActivityRecord
+from models.holiday import Holiday
+from models.input_data import InputData
+from models.leave import Leave
+from services.document_generator import DocumentGenerator
+from services.summary_calculator import SummaryCalculator
+from utils.constants import CATEGORY_COLUMNS
+
+
+def _data(output_folder: str) -> InputData:
+    return {
+        "month": "Juli",
+        "year": 2026,
+        "document_number": "",
+        "output_folder": output_folder,
+        "holidays": [Holiday(date=date(2026, 7, 17), name="Hari Raya")],
+        "leaves": [Leave(date=date(2026, 7, 20), leave_type="Cuti")],
+        "signer_name": "dr. Budi Santoso, M.Kes",
+        "signer_position": "Kepala Instalasi Farmasi",
+        "signer_rank": "Pembina Tk. I",
+        "signer_nip": "197001011999031001",
+        "employee_name": "Siti Aminah, S.Farm., Apt.",
+        "employee_nip": "198505052010012001",
+        "employee_rank": "Penata Muda",
+        "employee_group": "III/a",
+        "employee_position": "Apoteker Ahli Pertama",
+        "quarter": 3,
+        "signing_date": "31 Juli 2026",
+    }
+
+
+def _records() -> list[ActivityRecord]:
+    records = []
+    for day in range(1, 32):
+        records.append(
+            ActivityRecord(
+                date=date(2026, 7, day),
+                day=day,
+                resep_individual=day,
+                unit_dose_dispensing=1,
+                monitoring_suhu_kelembaban=2,
+                serah_terima_narkotika=3,
+                terima_simpan_fpo=4,
+            )
+        )
+    records[16].holiday_name = "Hari Raya"
+    records[19].leave_type = "Cuti"
+    return records
+
+
+def _all_paragraphs(document: Document) -> list[str]:
+    texts = [p.text for p in document.paragraphs]
+    for table in document.tables:
+        for row in table.rows:
+            for cell in row.cells:
+                texts.extend(p.text for p in cell.paragraphs)
+    return texts
+
+
+def test_generate_output_filename():
+    filename = DocumentGenerator()._generate_output_filename(_data("/tmp"))
+    assert filename == "Laporan_Kegiatan_Farmasi_2026_07.docx"
+
+
+def test_generate_docx_writes_file_and_replaces_placeholders(tmp_path):
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
+    assert output == tmp_path / "Laporan_Kegiatan_Farmasi_2026_07.docx"
+    assert output.exists()
+
+    document = Document(output)
+    texts = _all_paragraphs(document)
+
+    assert any("31 Juli 2026" in text for text in texts)
+    assert any("dr. Budi Santoso, M.Kes" in text for text in texts)
+    assert any("Siti Aminah, S.Farm., Apt." in text for text in texts)
+    assert any("Triwulan 3" in text for text in texts)
+
+
+def test_generate_docx_keeps_srikandi_placeholders(tmp_path):
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
+    texts = _all_paragraphs(Document(output))
+
+    assert any("${nomor_naskah}" in text for text in texts)
+    assert any("${ttd_pengirim}" in text for text in texts)
+
+
+def test_generate_docx_fills_table_and_totals(tmp_path):
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
+    table = Document(output).tables[0]
+
+    expected_totals = SummaryCalculator().calculate(_records())
+
+    for offset, record in enumerate(_records()):
+        row = table.rows[2 + offset]
+        for column_index, field_name in CATEGORY_COLUMNS.items():
+            assert row.cells[column_index].text == str(getattr(record, field_name))
+
+    total_row = table.rows[-1]
+    for column_index, field_name in CATEGORY_COLUMNS.items():
+        assert total_row.cells[column_index].text == str(expected_totals[field_name])
+
+
+def test_replace_placeholder_split_across_runs():
+    document = Document()
+    paragraph = document.add_paragraph()
+    paragraph.add_run("Semarang, ${tanggal")
+    paragraph.add_run("_ttd}")
+
+    DocumentGenerator()._replace_in_paragraph(paragraph, {"tanggal_ttd": "31 Juli 2026"})
+
+    assert paragraph.text == "Semarang, 31 Juli 2026"
+
+
+def test_replace_unknown_placeholder_is_ignored():
+    document = Document()
+    paragraph = document.add_paragraph()
+    paragraph.add_run("X ${unknown} Y")
+
+    DocumentGenerator()._replace_in_paragraph(paragraph, {})
+
+    assert paragraph.text == "X ${unknown} Y"
+
+
+def test_generate_docx_empty_records(tmp_path):
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), [])
+    assert output.exists()

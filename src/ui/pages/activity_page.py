@@ -13,17 +13,10 @@ from PySide6.QtWidgets import (
 
 from models.activity_record import ActivityRecord
 from services.summary_calculator import SummaryCalculator
+from utils.constants import CATEGORY_COLUMNS
 
 DATE_COLUMN_INDEX = 0
 
-# Maps each category column index to the matching ActivityRecord field.
-CATEGORY_COLUMNS = {
-    1: "resep_individual",
-    2: "unit_dose_dispensing",
-    3: "monitoring_suhu_kelembaban",
-    4: "serah_terima_narkotika",
-    5: "terima_simpan_fpo",
-}
 FIRST_CATEGORY_COLUMN = min(CATEGORY_COLUMNS)
 CATEGORY_COLUMN_COUNT = len(CATEGORY_COLUMNS)
 

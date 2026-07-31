@@ -17,46 +17,43 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from services.document_generator import DocumentGenerator
-from services.activity_planner import ActivityPlanner
 from models.input_data import InputData
-from models.shift import Shift
-from datetime import date
-
-# SHIFTS is still temporary hardcoded data (out of scope for this change);
-# holidays and leaves now come from SettingsPage instead.
-SHIFTS = [
-    Shift(date=date(2026, 1, 8), shift_name="Shift Pagi"),
-    Shift(date=date(2026, 1, 15), shift_name="Shift Siang"),
-    Shift(date=date(2026, 1, 22), shift_name="Shift Malam"),
-]
-
-MONTHS = (
-    "Januari",
-    "Februari",
-    "Maret",
-    "April",
-    "Mei",
-    "Juni",
-    "Juli",
-    "Agustus",
-    "September",
-    "Oktober",
-    "November",
-    "Desember",
-)
+from services.activity_planner import ActivityPlanner
+from services.app_settings_repository import AppSettingsRepository
+from services.document_generator import DocumentGenerator
+from services.employee_repository import EmployeeRepository
+from services.holiday_repository import HolidayRepository
+from services.leave_repository import LeaveRepository
+from services.signer_repository import SignerRepository
+from utils.constants import MONTHS
+from utils.report_state import ReportState
 
 
 class InputPage(QWidget):
     activity_generated = Signal(list)
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        employee_repository: EmployeeRepository,
+        signer_repository: SignerRepository,
+        holiday_repository: HolidayRepository,
+        leave_repository: LeaveRepository,
+        app_settings_repository: AppSettingsRepository,
+        report_state: ReportState,
+        document_generator: DocumentGenerator,
+        activity_planner: ActivityPlanner,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
 
-        self.document_generator = DocumentGenerator()
-        self.activity_planner = ActivityPlanner()
-        self.activity_page = None
-        self.settings_page = None
+        self.employee_repository = employee_repository
+        self.signer_repository = signer_repository
+        self.holiday_repository = holiday_repository
+        self.leave_repository = leave_repository
+        self.app_settings_repository = app_settings_repository
+        self.report_state = report_state
+        self.document_generator = document_generator
+        self.activity_planner = activity_planner
 
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -85,6 +82,7 @@ class InputPage(QWidget):
 
         self._connect_signals()
         self._update_quarter()
+        self.refresh_master_data()
 
     def _create_period_group(self) -> QGroupBox:
         group_box = QGroupBox("Periode")
@@ -207,32 +205,27 @@ class InputPage(QWidget):
 
     def _connect_signals(self) -> None:
         self.select_folder_button.clicked.connect(self._select_output_folder)
-        self.generate_activity_button.clicked.connect(self._on_generate_activity)
+        self.generate_activity_button.clicked.connect(self.sync_activity_page)
         self.generate_docx_button.clicked.connect(self._on_generate_docx)
         self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
         self.month_combo.currentIndexChanged.connect(self._update_quarter)
         self.signer_combo.currentIndexChanged.connect(self._update_signer_details)
         self.employee_combo.currentIndexChanged.connect(self._update_employee_details)
 
-    def set_activity_page(self, activity_page) -> None:
-        self.activity_page = activity_page
-
-    def set_settings_page(self, settings_page) -> None:
-        self.settings_page = settings_page
-        self.refresh_master_data()
-
     def refresh_master_data(self) -> None:
-        if not self.settings_page:
-            return
-
         self.signer_combo.clear()
-        self.signer_combo.addItems([signer.name for signer in self.settings_page.get_signers()])
+        self.signer_combo.addItems([signer.name for signer in self.signer_repository.get_all()])
 
         self.employee_combo.clear()
-        self.employee_combo.addItems([employee.name for employee in self.settings_page.get_employees()])
+        self.employee_combo.addItems([employee.name for employee in self.employee_repository.get_all()])
 
         self._update_signer_details()
         self._update_employee_details()
+
+        if not self.output_folder_edit.text():
+            default_folder = self.app_settings_repository.get_default_output_folder()
+            if default_folder:
+                self.output_folder_edit.setText(default_folder)
 
     def _select_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
@@ -246,7 +239,7 @@ class InputPage(QWidget):
         self.quarter_edit.setText(str(quarter))
 
     def _update_signer_details(self) -> None:
-        signers = self.settings_page.get_signers() if self.settings_page else []
+        signers = self.signer_repository.get_all()
         index = self.signer_combo.currentIndex()
 
         if not signers or index < 0:
@@ -261,7 +254,7 @@ class InputPage(QWidget):
         self.signer_nip_edit.setText(signer.nip)
 
     def _update_employee_details(self) -> None:
-        employees = self.settings_page.get_employees() if self.settings_page else []
+        employees = self.employee_repository.get_all()
         index = self.employee_combo.currentIndex()
 
         if not employees or index < 0:
@@ -283,9 +276,8 @@ class InputPage(QWidget):
             "year": self.year_spinbox.value(),
             "document_number": self.document_number_edit.text(),
             "output_folder": self.output_folder_edit.text(),
-            "holidays": self.settings_page.get_holidays() if self.settings_page else [],
-            "leaves": self.settings_page.get_leaves() if self.settings_page else [],
-            "shifts": SHIFTS,
+            "holidays": self.holiday_repository.get_all(),
+            "leaves": self.leave_repository.get_all(),
             "signer_name": self.signer_combo.currentText(),
             "signer_position": self.signer_position_edit.text(),
             "signer_rank": self.signer_rank_edit.text(),
@@ -299,23 +291,19 @@ class InputPage(QWidget):
             "signing_date": self.signing_date_edit.text(),
         }
 
-    def _on_generate_activity(self) -> None:
-        self.sync_activity_page()
-
     def sync_activity_page(self) -> None:
         data = self._get_input_data()
         records = self.activity_planner.build(data)
         self._restore_entered_counts(records)
+        self.report_state.input_data = data
+        self.report_state.activity_records = records
         self.activity_generated.emit(records)
 
     def _restore_entered_counts(self, records: list) -> None:
         # Rebuilding the calendar (e.g. after adding a new holiday in
         # Settings) must not wipe numbers the user already typed in for
         # the same date.
-        if not self.activity_page:
-            return
-
-        previous_by_date = {record.date: record for record in self.activity_page.get_records()}
+        previous_by_date = {record.date: record for record in self.report_state.activity_records}
 
         for record in records:
             previous = previous_by_date.get(record.date)
@@ -332,8 +320,7 @@ class InputPage(QWidget):
         if not self._validate_input():
             return
 
-        data = self._get_input_data()
-        activity_records = self.activity_page.get_records() if self.activity_page else []
+        data, activity_records = self.get_current_data()
 
         try:
             output_path = self.document_generator.generate_docx(data, activity_records)
@@ -354,8 +341,7 @@ class InputPage(QWidget):
         if not self._validate_input():
             return
 
-        data = self._get_input_data()
-        activity_records = self.activity_page.get_records() if self.activity_page else []
+        data, activity_records = self.get_current_data()
 
         try:
             output_path = self.document_generator.generate_pdf(data, activity_records)
@@ -373,9 +359,8 @@ class InputPage(QWidget):
             )
 
     def get_current_data(self) -> tuple:
-        data = self._get_input_data()
-        activity_records = self.activity_page.get_records() if self.activity_page else []
-        return data, activity_records
+        self.sync_activity_page()
+        return self.report_state.input_data, self.report_state.activity_records
 
     def validate_input(self) -> bool:
         return self._validate_input()

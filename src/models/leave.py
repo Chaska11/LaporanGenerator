@@ -1,8 +1,14 @@
-from dataclasses import dataclass
 from datetime import date
 
+from sqlalchemy import Date, String
+from sqlalchemy.orm import Mapped, mapped_column
 
-@dataclass(slots=True)
-class Leave:
-    date: date
-    leave_type: str
+from database.base import Base
+
+
+class Leave(Base):
+    __tablename__ = "leaves"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    date: Mapped[date] = mapped_column(Date)
+    leave_type: Mapped[str] = mapped_column(String(255))

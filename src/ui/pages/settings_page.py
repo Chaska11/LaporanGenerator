@@ -20,36 +20,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from models.employee import Employee
 from models.holiday import Holiday
 from models.leave import Leave
-from models.employee import Employee
 from models.signer import Signer
+from services.app_settings_repository import AppSettingsRepository
+from services.employee_repository import EmployeeRepository
+from services.holiday_repository import HolidayRepository
+from services.leave_repository import LeaveRepository
+from services.signer_repository import SignerRepository
 from ui.multi_date_dialog import MultiDateDialog
-
-# Seed data so the lists aren't empty on first run; user can add/remove freely.
-DEFAULT_HOLIDAYS = [
-    Holiday(date=date_type(2026, 1, 1), name="Libur Nasional"),
-]
-DEFAULT_LEAVES = [
-    Leave(date=date_type(2026, 1, 5), leave_type="Cuti"),
-]
-DEFAULT_EMPLOYEES = [
-    Employee(
-        name="Siti Aminah, S.Farm., Apt.",
-        nip="198505052010012001",
-        rank="Penata Muda",
-        group="III/a",
-        position="Apoteker Ahli Pertama",
-    ),
-]
-DEFAULT_SIGNERS = [
-    Signer(
-        name="dr. Budi Santoso, M.Kes",
-        position="Kepala Instalasi Farmasi",
-        rank="Pembina Tk. I",
-        nip="197001011999031001",
-    ),
-]
 
 DATE_COLUMN_INDEX = 0
 LABEL_COLUMN_INDEX = 1
@@ -61,8 +41,22 @@ SIGNER_COLUMNS = ("Nama", "Jabatan", "Pangkat", "NIP")
 class SettingsPage(QWidget):
     settings_saved = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        employee_repository: EmployeeRepository,
+        signer_repository: SignerRepository,
+        holiday_repository: HolidayRepository,
+        leave_repository: LeaveRepository,
+        app_settings_repository: AppSettingsRepository,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
+
+        self.employee_repository = employee_repository
+        self.signer_repository = signer_repository
+        self.holiday_repository = holiday_repository
+        self.leave_repository = leave_repository
+        self.app_settings_repository = app_settings_repository
 
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -91,6 +85,7 @@ class SettingsPage(QWidget):
         scroll_area.setWidget(content)
 
         self._connect_signals()
+        self._load_data()
 
     def _create_application_group(self) -> QGroupBox:
         group_box = QGroupBox("Aplikasi")
@@ -144,12 +139,6 @@ class SettingsPage(QWidget):
         layout.addWidget(self.employee_table)
         layout.addWidget(self.remove_employee_button)
 
-        for employee in DEFAULT_EMPLOYEES:
-            self._add_master_row(
-                self.employee_table,
-                (employee.name, employee.nip, employee.rank, employee.group, employee.position),
-            )
-
         return group_box
 
     def _create_signer_master_group(self) -> QGroupBox:
@@ -185,12 +174,6 @@ class SettingsPage(QWidget):
         self.signer_table.setHorizontalHeaderLabels(SIGNER_COLUMNS)
         layout.addWidget(self.signer_table)
         layout.addWidget(self.remove_signer_button)
-
-        for signer in DEFAULT_SIGNERS:
-            self._add_master_row(
-                self.signer_table,
-                (signer.name, signer.position, signer.rank, signer.nip),
-            )
 
         return group_box
 
@@ -237,9 +220,6 @@ class SettingsPage(QWidget):
         layout.addWidget(self.holiday_table)
         layout.addWidget(self.remove_holiday_button)
 
-        for holiday in DEFAULT_HOLIDAYS:
-            self._add_entry_row(self.holiday_table, holiday.date, holiday.name)
-
         return group_box
 
     def _create_leave_group(self) -> QGroupBox:
@@ -275,9 +255,6 @@ class SettingsPage(QWidget):
         self.leave_table = self._create_entry_table()
         layout.addWidget(self.leave_table)
         layout.addWidget(self.remove_leave_button)
-
-        for leave in DEFAULT_LEAVES:
-            self._add_entry_row(self.leave_table, leave.date, leave.leave_type)
 
         return group_box
 
@@ -332,7 +309,36 @@ class SettingsPage(QWidget):
         self.remove_leave_button.clicked.connect(lambda: self._remove_selected_row(self.leave_table))
         self.save_settings_button.clicked.connect(self._on_save_settings)
 
+    def _load_data(self) -> None:
+        for employee in self.employee_repository.get_all():
+            self._add_master_row(
+                self.employee_table,
+                (employee.name, employee.nip, employee.rank, employee.group, employee.position),
+            )
+
+        for signer in self.signer_repository.get_all():
+            self._add_master_row(
+                self.signer_table,
+                (signer.name, signer.position, signer.rank, signer.nip),
+            )
+
+        for holiday in self.holiday_repository.get_all():
+            self._add_entry_row(self.holiday_table, holiday.date, holiday.name)
+
+        for leave in self.leave_repository.get_all():
+            self._add_entry_row(self.leave_table, leave.date, leave.leave_type)
+
+        default_folder = self.app_settings_repository.get_default_output_folder()
+        if default_folder:
+            self.default_folder_edit.setText(default_folder)
+
     def _on_save_settings(self) -> None:
+        self.employee_repository.replace_all(self.get_employees())
+        self.signer_repository.replace_all(self.get_signers())
+        self.holiday_repository.replace_all(self.get_holidays())
+        self.leave_repository.replace_all(self.get_leaves())
+        self.app_settings_repository.set_default_output_folder(self.default_folder_edit.text())
+
         self.settings_saved.emit()
         QMessageBox.information(self, "Tersimpan", "Pengaturan berhasil disimpan.")
 

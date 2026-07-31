@@ -2,32 +2,7 @@ import calendar
 from datetime import date
 
 from models.activity_record import ActivityRecord
-
-MONTHS = (
-    "Januari",
-    "Februari",
-    "Maret",
-    "April",
-    "Mei",
-    "Juni",
-    "Juli",
-    "Agustus",
-    "September",
-    "Oktober",
-    "November",
-    "Desember",
-)
-
-# Indexed by date.weekday() (0 = Monday ... 6 = Sunday).
-DAY_NAMES_ID = (
-    "Senin",
-    "Selasa",
-    "Rabu",
-    "Kamis",
-    "Jumat",
-    "Sabtu",
-    "Minggu",
-)
+from utils.constants import MONTHS
 
 
 class ActivityDateEngine:
@@ -53,8 +28,6 @@ class ActivityDateEngine:
             ActivityRecord(
                 date=activity_date,
                 day=activity_date.day,
-                day_name=DAY_NAMES_ID[activity_date.weekday()],
-                activity="",
             )
             for activity_date in dates
         ]

@@ -2,7 +2,6 @@ from typing import TypedDict
 
 from models.holiday import Holiday
 from models.leave import Leave
-from models.shift import Shift
 
 
 class InputData(TypedDict):
@@ -12,7 +11,6 @@ class InputData(TypedDict):
     output_folder: str
     holidays: list[Holiday]
     leaves: list[Leave]
-    shifts: list[Shift]
 
     # Signer (pejabat yang menandatangani surat) -> nama_penandatangan, dst.
     signer_name: str

@@ -6,13 +6,9 @@ from datetime import date
 class ActivityRecord:
     date: date
     day: int
-    day_name: str
-    activity: str = ""
-    notes: str = ""
 
     # Ditulis khusus oleh HolidayEngine/LeaveEngine, dipakai ActivityPage
-    # untuk menampilkan baris "blocked" (merge + warna). Terpisah dari
-    # `activity` (yang masih dipakai ShiftEngine) supaya tidak ambigu.
+    # untuk menampilkan baris "blocked" (merge + warna).
     holiday_name: str = ""
     leave_type: str = ""
 

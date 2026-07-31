@@ -8,6 +8,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from services.employee_repository import EmployeeRepository
+from services.holiday_repository import HolidayRepository
+from services.leave_repository import LeaveRepository
+from services.signer_repository import SignerRepository
+
 WORKFLOW_STEPS = (
     "1. Atur data master (Pegawai, Penandatangan, Hari Libur, Cuti) di halaman Settings.",
     "2. Pilih bulan, tahun, dan data laporan di halaman Input.",
@@ -17,10 +22,20 @@ WORKFLOW_STEPS = (
 
 
 class DashboardPage(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        employee_repository: EmployeeRepository,
+        signer_repository: SignerRepository,
+        holiday_repository: HolidayRepository,
+        leave_repository: LeaveRepository,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
 
-        self.settings_page = None
+        self.employee_repository = employee_repository
+        self.signer_repository = signer_repository
+        self.holiday_repository = holiday_repository
+        self.leave_repository = leave_repository
 
         layout = QVBoxLayout(self)
 
@@ -74,14 +89,8 @@ class DashboardPage(QWidget):
 
         return buttons_layout
 
-    def set_settings_page(self, settings_page) -> None:
-        self.settings_page = settings_page
-
     def refresh_summary(self) -> None:
-        if not self.settings_page:
-            return
-
-        self.employee_count_label.setText(str(len(self.settings_page.get_employees())))
-        self.signer_count_label.setText(str(len(self.settings_page.get_signers())))
-        self.holiday_count_label.setText(str(len(self.settings_page.get_holidays())))
-        self.leave_count_label.setText(str(len(self.settings_page.get_leaves())))
+        self.employee_count_label.setText(str(len(self.employee_repository.get_all())))
+        self.signer_count_label.setText(str(len(self.signer_repository.get_all())))
+        self.holiday_count_label.setText(str(len(self.holiday_repository.get_all())))
+        self.leave_count_label.setText(str(len(self.leave_repository.get_all())))

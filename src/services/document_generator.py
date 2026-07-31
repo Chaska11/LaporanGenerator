@@ -1,3 +1,4 @@
+import logging
 import re
 import subprocess
 from pathlib import Path
@@ -11,24 +12,12 @@ from docx.text.run import Run
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
 from services.summary_calculator import SummaryCalculator
+from utils.constants import CATEGORY_COLUMNS, MONTHS
+
+log = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATE_PATH = PROJECT_ROOT / "templates" / "laporan_kegiatan_farmasi.docx"
-
-MONTHS = (
-    "Januari",
-    "Februari",
-    "Maret",
-    "April",
-    "Mei",
-    "Juni",
-    "Juli",
-    "Agustus",
-    "September",
-    "Oktober",
-    "November",
-    "Desember",
-)
 
 PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
 
@@ -40,23 +29,13 @@ PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
 # columns.
 HEADER_ROW_COUNT = 2
 
-# Maps each category column index to the matching ActivityRecord field.
-# Column 0 (TGL) is already pre-filled by the template and is not touched.
-CATEGORY_COLUMNS = {
-    1: "resep_individual",
-    2: "unit_dose_dispensing",
-    3: "monitoring_suhu_kelembaban",
-    4: "serah_terima_narkotika",
-    5: "terima_simpan_fpo",
-}
-
 
 class DocumentGenerator:
     def __init__(self) -> None:
         self.summary_calculator = SummaryCalculator()
 
     def generate_docx(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
-        print(f"Generated {len(activity_records)} dates")
+        log.info("Generated %s dates", len(activity_records))
 
         filename = self._generate_output_filename(data)
         output_path = Path(data["output_folder"]) / filename
@@ -66,12 +45,12 @@ class DocumentGenerator:
         self._replace_placeholders(document, data)
 
         activity_table = self._get_activity_table(document)
-        print("Activity table loaded")
+        log.info("Activity table loaded")
 
         self._fill_activity_counts(activity_table, activity_records)
 
         document.save(output_path)
-        print(f"Document saved to: {output_path}")
+        log.info("Document saved to: %s", output_path)
 
         return output_path
 
@@ -83,11 +62,11 @@ class DocumentGenerator:
         pdf_path = docx_path.with_suffix(".pdf")
 
         if self._convert_with_word(docx_path, pdf_path):
-            print(f"PDF saved to: {pdf_path} (via Microsoft Word)")
+            log.info("PDF saved to: %s (via Microsoft Word)", pdf_path)
             return pdf_path
 
         if self._convert_with_libreoffice(docx_path, pdf_path):
-            print(f"PDF saved to: {pdf_path} (via LibreOffice)")
+            log.info("PDF saved to: %s (via LibreOffice)", pdf_path)
             return pdf_path
 
         raise RuntimeError(

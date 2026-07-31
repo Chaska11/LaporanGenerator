@@ -1,25 +1,16 @@
-from models.employee import Employee
+from sqlalchemy import select
 
-# Temporary hardcoded master data. Will be replaced by a SQLite-backed
-# implementation later; callers only depend on get_all().
-EMPLOYEES = [
-    Employee(
-        name="Siti Aminah, S.Farm., Apt.",
-        nip="198505052010012001",
-        rank="Penata Muda",
-        group="III/a",
-        position="Apoteker Ahli Pertama",
-    ),
-    Employee(
-        name="Ahmad Fauzi, S.Farm., Apt.",
-        nip="199001012015031002",
-        rank="Penata Muda Tk. I",
-        group="III/b",
-        position="Apoteker Ahli Pertama",
-    ),
-]
+from database import db
+from models.employee import Employee
 
 
 class EmployeeRepository:
     def get_all(self) -> list[Employee]:
-        return EMPLOYEES
+        with db.get_session() as session:
+            return list(session.scalars(select(Employee).order_by(Employee.name)))
+
+    def replace_all(self, employees: list[Employee]) -> None:
+        with db.get_session() as session:
+            session.query(Employee).delete()
+            session.add_all(employees)
+            session.commit()
