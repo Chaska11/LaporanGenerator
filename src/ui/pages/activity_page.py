@@ -25,17 +25,19 @@ COLUMN_HEADERS = (
     "TGL",
     "Resep Individual",
     "UDD",
+    "Terima & Simpan Perbekalan",
+    "Cek Stok Narkotika & OOT",
+    "Trolly Emergency",
     "Monitoring Suhu",
-    "Serah Terima Narkotika",
-    "Terima FPO",
 )
 COLUMN_TOOLTIPS = (
     "TGL",
     "RESEP INDIVIDUAL",
     "UNIT DOSE DISPENSING",
-    "MONITORING SUHU DAN KELEMBABAN",
-    "SERAH TERIMA KESESUAIAN STOK NARKOTIKA PSIKOTROPIKA",
-    "MENERIMA &MENYIMPAN PERBEKALAN FARMASI (FPO)",
+    "MENERIMA DAN MENYIMPAN PERBEKALAN FARMASI",
+    "CEK STOK NARKOTIKA, PSIKOTROPIKA, DAN OOT",
+    "PENGGANTIAN DAN MONITORING TROLLY EMERGENCY",
+    "MONITORING SUHU DAN KELEMBAPAN",
 )
 
 # Saturday/Sunday index per Python's date.weekday() (5 = Sat, 6 = Sun).

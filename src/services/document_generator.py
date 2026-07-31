@@ -13,7 +13,7 @@ from docx.text.run import Run
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
 from services.summary_calculator import SummaryCalculator
-from utils.constants import CATEGORY_COLUMNS, MONTHS
+from utils.constants import CATEGORY_COLUMNS, MONTHS, QUARTER_ROMAN
 
 log = logging.getLogger(__name__)
 
@@ -170,13 +170,44 @@ class DocumentGenerator:
         for offset, record in enumerate(activity_records):
             row = activity_table.rows[first_data_row_index + offset]
 
-            for column_index, field_name in CATEGORY_COLUMNS.items():
-                row.cells[column_index].text = str(getattr(record, field_name))
+            status = self._status_label(record)
+            if status:
+                # Merge all category cells so the status spans the row.
+                merged_cell = row.cells[1]
+                for column_index in list(CATEGORY_COLUMNS)[1:]:
+                    merged_cell = merged_cell.merge(row.cells[column_index])
+                self._set_cell_text(merged_cell, status)
+            else:
+                for column_index, field_name in CATEGORY_COLUMNS.items():
+                    value = getattr(record, field_name)
+                    text = str(value) if value else ""
+                    self._set_cell_text(row.cells[column_index], text)
 
         totals = self.summary_calculator.calculate(activity_records)
         total_row = activity_table.rows[-1]
         for column_index, field_name in CATEGORY_COLUMNS.items():
             total_row.cells[column_index].text = str(totals[field_name])
+
+    @staticmethod
+    def _status_label(record: ActivityRecord) -> str:
+        """Official status string for a blocked (holiday/leave) row, or ""."""
+        if record.leave_type:
+            return "CUTI BERSAMA"
+        if record.holiday_name:
+            return "LIBUR"
+        return ""
+
+    @staticmethod
+    def _set_cell_text(cell, text: str) -> None:
+        # Reuse the cell's first paragraph + first run so the template's
+        # centering/font formatting is preserved.
+        paragraph = cell.paragraphs[0]
+        if paragraph.runs:
+            paragraph.runs[0].text = text
+            for run in paragraph.runs[1:]:
+                run.text = ""
+        else:
+            paragraph.add_run(text)
 
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         placeholder_data = self._build_placeholder_data(data)
@@ -190,9 +221,10 @@ class DocumentGenerator:
         return {
             "bulan": str(data["month"]),
             "tahun": str(data["year"]),
-            "triwulan": str(data["quarter"]),
+            "triwulan": QUARTER_ROMAN[data["quarter"]],
             "tanggal_ttd": str(data["signing_date"]),
-            "nama_penandatangan": str(data["signer_name"]),
+            # Signatory name must be strictly UPPERCASE in the official doc.
+            "nama_penandatangan": str(data["signer_name"]).upper(),
             "jabatan_penandatangan": str(data["signer_position"]),
             "pangkat_penandatangan": str(data["signer_rank"]),
             "nip_penandatangan": str(data["signer_nip"]),

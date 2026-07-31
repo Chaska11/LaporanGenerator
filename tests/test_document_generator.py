@@ -45,9 +45,10 @@ def _records() -> list[ActivityRecord]:
                 day=day,
                 resep_individual=day,
                 unit_dose_dispensing=1,
-                monitoring_suhu_kelembaban=2,
-                serah_terima_narkotika=3,
-                terima_simpan_fpo=4,
+                menerima_menyimpan_perbekalan=2,
+                cek_stok_narkotika_oot=3,
+                monitoring_trolly_emergency=4,
+                monitoring_suhu_kelembaban=0,
             )
         )
     records[16].holiday_name = "Hari Raya"
@@ -85,9 +86,9 @@ def test_generate_docx_writes_file_and_replaces_placeholders(tmp_path):
     texts = _all_paragraphs(document)
 
     assert any("31 Juli 2026" in text for text in texts)
-    assert any("dr. Budi Santoso, M.Kes" in text for text in texts)
+    assert any("DR. BUDI SANTOSO, M.KES" in text for text in texts)
     assert any("Siti Aminah, S.Farm., Apt." in text for text in texts)
-    assert any("Triwulan 3" in text for text in texts)
+    assert any("Triwulan III" in text for text in texts)
 
 
 def test_generate_docx_keeps_srikandi_placeholders(tmp_path):
@@ -106,12 +107,49 @@ def test_generate_docx_fills_table_and_totals(tmp_path):
 
     for offset, record in enumerate(_records()):
         row = table.rows[2 + offset]
+        if DocumentGenerator._status_label(record):
+            continue  # blocked rows show the status string instead
         for column_index, field_name in CATEGORY_COLUMNS.items():
-            assert row.cells[column_index].text == str(getattr(record, field_name))
+            value = getattr(record, field_name)
+            expected = str(value) if value else ""
+            assert row.cells[column_index].text == expected
 
     total_row = table.rows[-1]
     for column_index, field_name in CATEGORY_COLUMNS.items():
         assert total_row.cells[column_index].text == str(expected_totals[field_name])
+
+
+def test_generate_docx_renders_holiday_and_leave_status(tmp_path):
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
+    table = Document(output).tables[0]
+
+    # Day 17 is flagged as a holiday -> "LIBUR", day 20 as leave -> "CUTI BERSAMA".
+    holiday_row = table.rows[2 + 16]
+    assert any("LIBUR" in cell.text for cell in holiday_row.cells)
+    leave_row = table.rows[2 + 19]
+    assert any("CUTI BERSAMA" in cell.text for cell in leave_row.cells)
+
+
+def test_generate_docx_hides_zero_values(tmp_path):
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
+    table = Document(output).tables[0]
+
+    # A working day with all zero counts renders blank cells, not "0".
+    all_zero = ActivityRecord(
+        date=date(2026, 7, 10),
+        day=10,
+        resep_individual=0,
+        unit_dose_dispensing=0,
+        menerima_menyimpan_perbekalan=0,
+        cek_stok_narkotika_oot=0,
+        monitoring_trolly_emergency=0,
+        monitoring_suhu_kelembaban=0,
+    )
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), [all_zero])
+    table = Document(output).tables[0]
+    row = table.rows[2]
+    for column_index, field_name in CATEGORY_COLUMNS.items():
+        assert row.cells[column_index].text == ""
 
 
 def test_replace_placeholder_split_across_runs():

@@ -15,6 +15,7 @@ class ActivityRecord:
     # Jumlah kegiatan per kategori (sesuai kolom tabel pada template resmi).
     resep_individual: int = 0
     unit_dose_dispensing: int = 0
+    menerima_menyimpan_perbekalan: int = 0
+    cek_stok_narkotika_oot: int = 0
+    monitoring_trolly_emergency: int = 0
     monitoring_suhu_kelembaban: int = 0
-    serah_terima_narkotika: int = 0
-    terima_simpan_fpo: int = 0

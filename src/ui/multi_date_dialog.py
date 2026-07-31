@@ -7,8 +7,10 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QVBoxLayout,
+    QWidget,
 )
 
 from utils.constants import DAY_NAMES, MONTHS
@@ -31,9 +33,11 @@ class MultiDateDialog(QDialog):
         self._checkboxes: dict[int, QCheckBox] = {}
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 12)
+        layout.setSpacing(12)
 
         grid = QGridLayout()
-        grid.setSpacing(6)
+        grid.setSpacing(10)
 
         first_weekday = calendar.monthrange(year, month_number)[0]  # 0 = Monday ... 6 = Sunday
         for column, day_name in enumerate(DAY_NAMES):
@@ -45,13 +49,24 @@ class MultiDateDialog(QDialog):
         days_in_month = calendar.monthrange(year, month_number)[1]
         row_offset = 1
         for day in range(1, days_in_month + 1):
-            checkbox = QCheckBox(str(day))
+            checkbox = QCheckBox()
             checkbox.setCursor(Qt.PointingHandCursor)
             self._checkboxes[day] = checkbox
 
+            number_label = QLabel(str(day))
+            number_label.setAlignment(Qt.AlignCenter)
+
+            cell = QWidget()
+            cell_layout = QHBoxLayout(cell)
+            cell_layout.setContentsMargins(0, 0, 0, 0)
+            cell_layout.setSpacing(4)
+            cell_layout.addWidget(checkbox)
+            cell_layout.addWidget(number_label)
+            cell_layout.addStretch()
+
             absolute_position = first_weekday + (day - 1)
             row, column = row_offset + absolute_position // DAYS_PER_ROW, absolute_position % DAYS_PER_ROW
-            grid.addWidget(checkbox, row, column)
+            grid.addWidget(cell, row, column)
 
         layout.addLayout(grid)
 

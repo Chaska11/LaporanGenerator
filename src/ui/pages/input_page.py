@@ -24,7 +24,7 @@ from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
 from ui.widgets.page_header import PageHeader
-from utils.constants import MONTHS
+from utils.constants import CATEGORY_FIELDS, MONTHS
 from utils.report_state import ReportState
 
 
@@ -326,8 +326,5 @@ class InputPage(QWidget):
             if previous is None:
                 continue
 
-            record.resep_individual = previous.resep_individual
-            record.unit_dose_dispensing = previous.unit_dose_dispensing
-            record.monitoring_suhu_kelembaban = previous.monitoring_suhu_kelembaban
-            record.serah_terima_narkotika = previous.serah_terima_narkotika
-            record.terima_simpan_fpo = previous.terima_simpan_fpo
+            for field_name in CATEGORY_FIELDS:
+                setattr(record, field_name, getattr(previous, field_name))

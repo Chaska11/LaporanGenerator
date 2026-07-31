@@ -24,7 +24,7 @@ from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
 from services.summary_calculator import SummaryCalculator
 from ui.widgets.page_header import PageHeader
-from utils.constants import CATEGORY_COLUMNS
+from utils.constants import CATEGORY_COLUMNS, QUARTER_ROMAN
 from utils.report_state import ReportState
 
 # Content-fallback table (mirrors the Activity page / Word template layout).
@@ -32,12 +32,15 @@ PREVIEW_HEADERS = (
     "TGL",
     "Resep Individual",
     "UDD",
+    "Terima & Simpan Perbekalan",
+    "Cek Stok Narkotika & OOT",
+    "Trolly Emergency",
     "Monitoring Suhu",
-    "Serah Terima Narkotika",
-    "Terima FPO",
 )
 DATE_COLUMN_INDEX = 0
 TOTAL_BACKGROUND_COLOR = QColor("#D9D9D9")
+BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")
+BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
 
 
 class PreviewPage(QWidget):
@@ -229,7 +232,7 @@ class PreviewPage(QWidget):
         if data:
             metadata = (
                 ("Periode", f"{data['month']} {data['year']}"),
-                ("Triwulan", str(data["quarter"])),
+                ("Triwulan", f"{QUARTER_ROMAN[data['quarter']]}"),
                 (
                     "Penandatangan",
                     f"{data['signer_name']} — {data['signer_position']}, {data['signer_rank']}, NIP {data['signer_nip']}",
@@ -248,10 +251,22 @@ class PreviewPage(QWidget):
 
         for row, record in enumerate(records):
             self.preview_table.setItem(row, DATE_COLUMN_INDEX, self._table_item(str(record.day)))
-            for column_index, field_name in CATEGORY_COLUMNS.items():
-                item = self._table_item(str(getattr(record, field_name)))
+
+            status = DocumentGenerator._status_label(record)
+            if status:
+                item = self._table_item(status)
                 item.setTextAlignment(Qt.AlignCenter)
-                self.preview_table.setItem(row, column_index, item)
+                item.setBackground(BLOCKED_BACKGROUND_COLOR)
+                item.setForeground(BLOCKED_TEXT_COLOR)
+                first_column = min(CATEGORY_COLUMNS)
+                self.preview_table.setItem(row, first_column, item)
+                self.preview_table.setSpan(row, first_column, 1, len(CATEGORY_COLUMNS))
+            else:
+                for column_index, field_name in CATEGORY_COLUMNS.items():
+                    value = getattr(record, field_name)
+                    item = self._table_item(str(value) if value else "")
+                    item.setTextAlignment(Qt.AlignCenter)
+                    self.preview_table.setItem(row, column_index, item)
 
         totals = SummaryCalculator().calculate(records)
         total_row = len(records)

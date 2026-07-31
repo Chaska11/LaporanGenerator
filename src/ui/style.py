@@ -185,6 +185,110 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus {
     border: 1px solid #3D5A80;
 }
 
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #22303F;
+    selection-background-color: #3D5A80;
+    selection-color: #FFFFFF;
+    border: 1px solid #C8D0DA;
+    outline: 0;
+    padding: 4px;
+}
+
+QCalendarWidget QWidget {
+    background-color: #FFFFFF;
+    color: #22303F;
+}
+
+QCalendarWidget QToolButton {
+    color: #22303F;
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-weight: 600;
+}
+
+QCalendarWidget QToolButton:hover {
+    background-color: #EDF1F6;
+}
+
+QCalendarWidget QMenu {
+    background-color: #FFFFFF;
+    color: #22303F;
+}
+
+QCalendarWidget QSpinBox {
+    background-color: #FFFFFF;
+    color: #22303F;
+    border: 1px solid #C8D0DA;
+    border-radius: 6px;
+    padding: 3px 6px;
+}
+
+QCalendarWidget QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #4A5A6A;
+    selection-background-color: #3D5A80;
+    selection-color: #FFFFFF;
+    alternate-background-color: #F6F8FA;
+}
+
+QCalendarWidget QAbstractItemView:disabled {
+    color: #B7C0CB;
+}
+
+QDialog {
+    background-color: #FFFFFF;
+}
+
+QCheckBox {
+    color: #22303F;
+    background: transparent;
+    spacing: 8px;
+}
+
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
+    border: 1px solid #C8D0DA;
+    border-radius: 4px;
+    background-color: #FFFFFF;
+    subcontrol-origin: padding;
+    subcontrol-position: left center;
+}
+
+QCheckBox::indicator:hover {
+    border-color: #3D5A80;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #3D5A80;
+    border-color: #3D5A80;
+}
+
+QCalendarWidget::qt_calendar_navigationbar {
+    background-color: #FFFFFF;
+}
+
+QCalendarWidget::qt_calendar_prevmonth {
+    border-radius: 6px;
+}
+
+QCalendarWidget::qt_calendar_nextmonth {
+    border-radius: 6px;
+}
+
+QCalendarWidget::qt_calendar_monthbutton {
+    color: #22303F;
+    font-weight: 600;
+}
+
+QCalendarWidget::qt_calendar_yearbutton {
+    color: #22303F;
+    font-weight: 600;
+}
+
 QComboBox::drop-down {
     border: none;
     width: 22px;

@@ -3,12 +3,14 @@ from datetime import timedelta
 
 from PySide6.QtCore import Qt, QDate, Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QDateEdit,
     QDialog,
     QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -30,6 +32,7 @@ from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
 from ui.multi_date_dialog import MultiDateDialog
+from ui.widgets.auto_height_table import AutoHeightTable
 from ui.widgets.page_header import PageHeader
 
 DATE_COLUMN_INDEX = 0
@@ -119,9 +122,10 @@ class SettingsPage(QWidget):
         input_row.addWidget(self.add_employee_button)
         layout.addLayout(input_row)
 
-        self.employee_table = QTableWidget()
+        self.employee_table = AutoHeightTable()
         self.employee_table.setColumnCount(len(EMPLOYEE_COLUMNS))
         self.employee_table.setHorizontalHeaderLabels(EMPLOYEE_COLUMNS)
+        self._style_table(self.employee_table, stretch_all=True)
         layout.addWidget(self.employee_table)
         layout.addWidget(self.remove_employee_button)
 
@@ -155,9 +159,10 @@ class SettingsPage(QWidget):
         input_row.addWidget(self.add_signer_button)
         layout.addLayout(input_row)
 
-        self.signer_table = QTableWidget()
+        self.signer_table = AutoHeightTable()
         self.signer_table.setColumnCount(len(SIGNER_COLUMNS))
         self.signer_table.setHorizontalHeaderLabels(SIGNER_COLUMNS)
+        self._style_table(self.signer_table, stretch_all=True)
         layout.addWidget(self.signer_table)
         layout.addWidget(self.remove_signer_button)
 
@@ -170,6 +175,7 @@ class SettingsPage(QWidget):
         for column, value in enumerate(values):
             item = QTableWidgetItem(value)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+            item.setToolTip(value)
             table.setItem(row, column, item)
 
     def _create_holiday_group(self) -> QGroupBox:
@@ -244,10 +250,23 @@ class SettingsPage(QWidget):
 
         return group_box
 
-    def _create_entry_table(self) -> QTableWidget:
-        table = QTableWidget()
+    def _style_table(self, table: QTableWidget, stretch_all: bool = False) -> None:
+        table.setAlternatingRowColors(True)
+        table.setShowGrid(False)
+        table.verticalHeader().setVisible(False)
+        table.verticalHeader().setDefaultSectionSize(34)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        if stretch_all:
+            table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+
+    def _create_entry_table(self) -> AutoHeightTable:
+        table = AutoHeightTable()
         table.setColumnCount(2)
         table.setHorizontalHeaderLabels(("Tanggal", "Keterangan"))
+        self._style_table(table)
+        table.horizontalHeader().setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.ResizeToContents)
+        table.horizontalHeader().setSectionResizeMode(LABEL_COLUMN_INDEX, QHeaderView.Stretch)
         return table
 
     def _create_default_output_group(self) -> QGroupBox:
@@ -516,6 +535,7 @@ class SettingsPage(QWidget):
 
         label_item = QTableWidgetItem(label)
         label_item.setFlags(label_item.flags() & ~Qt.ItemIsEditable)
+        label_item.setToolTip(label)
 
         table.setItem(row, DATE_COLUMN_INDEX, date_item)
         table.setItem(row, LABEL_COLUMN_INDEX, label_item)
