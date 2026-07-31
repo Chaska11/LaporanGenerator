@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
 from services.summary_calculator import SummaryCalculator
+from ui.widgets.page_header import PageHeader
 from utils.constants import CATEGORY_COLUMNS
 from utils.report_state import ReportState
 
@@ -57,8 +58,9 @@ class PreviewPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        title = QLabel("Preview Dokumen")
-        layout.addWidget(title)
+        layout.addWidget(
+            PageHeader("Preview Dokumen", "Buat dokumen DOCX/PDF dan lihat hasilnya. Lokasi penyimpanan ditanyakan saat generate.")
+        )
 
         layout.addWidget(self._create_preview_group())
         layout.addWidget(self._create_status_label())
@@ -94,6 +96,7 @@ class PreviewPage(QWidget):
 
         self.docx_button = QPushButton("Generate DOCX")
         self.pdf_button = QPushButton("Generate PDF")
+        self.pdf_button.setObjectName("primary")
 
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.docx_button)

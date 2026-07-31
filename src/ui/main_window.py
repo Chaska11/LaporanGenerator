@@ -1,7 +1,9 @@
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -57,7 +59,6 @@ class MainWindow(QMainWindow):
 
         self._create_pages()
         self._create_ui()
-        self._create_toolbar()
         self._create_status_bar()
         self._connect_signals()
 
@@ -95,11 +96,14 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central_widget)
 
         main_layout = QHBoxLayout(central_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
 
         sidebar = self._create_sidebar()
         main_layout.addWidget(sidebar)
 
         self.stacked_widget = QStackedWidget()
+        self.stacked_widget.setObjectName("root")
         for page in (
             self.dashboard_page,
             self.settings_page,
@@ -109,13 +113,23 @@ class MainWindow(QMainWindow):
         ):
             self.stacked_widget.addWidget(page)
 
-        main_layout.addWidget(self.stacked_widget)
+        main_layout.addWidget(self.stacked_widget, 1)
 
     def _create_sidebar(self) -> QFrame:
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
 
         sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(0, 0, 0, 12)
+        sidebar_layout.setSpacing(2)
+
+        brand = QLabel("Laporan Generator")
+        brand.setObjectName("sidebarBrand")
+        sidebar_layout.addWidget(brand)
+
+        brand_sub = QLabel("Farmasi")
+        brand_sub.setObjectName("sidebarSub")
+        sidebar_layout.addWidget(brand_sub)
 
         self.dashboard_button = QPushButton(self.PAGE_NAMES[0])
         self.settings_button = QPushButton(self.PAGE_NAMES[1])
@@ -142,15 +156,6 @@ class MainWindow(QMainWindow):
 
         return sidebar
 
-    def _create_toolbar(self) -> None:
-        toolbar = self.addToolBar("Navigation")
-
-        self.dashboard_action = toolbar.addAction(self.PAGE_NAMES[0])
-        self.settings_action = toolbar.addAction(self.PAGE_NAMES[1])
-        self.input_action = toolbar.addAction(self.PAGE_NAMES[2])
-        self.activity_action = toolbar.addAction(self.PAGE_NAMES[3])
-        self.preview_action = toolbar.addAction(self.PAGE_NAMES[4])
-
     def _create_status_bar(self) -> None:
         self.statusBar().showMessage("Ready")
 
@@ -161,20 +166,21 @@ class MainWindow(QMainWindow):
         self.activity_button.clicked.connect(lambda: self._show_page(3))
         self.preview_button.clicked.connect(lambda: self._show_page(4))
 
-        self.dashboard_action.triggered.connect(lambda: self._show_page(0))
-        self.settings_action.triggered.connect(lambda: self._show_page(1))
-        self.input_action.triggered.connect(lambda: self._show_page(2))
-        self.activity_action.triggered.connect(lambda: self._show_page(3))
-        self.preview_action.triggered.connect(lambda: self._show_page(4))
-
         self.input_page.activity_generated.connect(self.activity_page.load_records)
         self.settings_page.settings_saved.connect(self.input_page.refresh_master_data)
         self.settings_page.settings_saved.connect(self.input_page.sync_activity_page)
+        self.input_page.show_preview_requested.connect(lambda: self._show_page(self.PREVIEW_PAGE_INDEX))
 
         self.dashboard_page.go_settings_button.clicked.connect(lambda: self._show_page(self.SETTINGS_PAGE_INDEX))
         self.dashboard_page.go_input_button.clicked.connect(lambda: self._show_page(self.INPUT_PAGE_INDEX))
 
     def _show_page(self, index: int) -> None:
+        # Warn before leaving Settings with unsaved changes.
+        current_index = self.stacked_widget.currentIndex()
+        if current_index == self.SETTINGS_PAGE_INDEX and index != current_index:
+            if not self.settings_page.confirm_unsaved(self):
+                return
+
         self.stacked_widget.setCurrentIndex(index)
         self.statusBar().showMessage(self.PAGE_NAMES[index])
 

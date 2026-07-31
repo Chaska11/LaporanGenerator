@@ -26,3 +26,15 @@ CATEGORY_COLUMNS = {
 }
 
 CATEGORY_FIELDS = tuple(CATEGORY_COLUMNS.values())
+
+# Indexed by date.weekday() (0 = Monday ... 6 = Sunday).
+DAY_NAMES = (
+    "Senin",
+    "Selasa",
+    "Rabu",
+    "Kamis",
+    "Jumat",
+    "Sabtu",
+    "Minggu",
+)
+

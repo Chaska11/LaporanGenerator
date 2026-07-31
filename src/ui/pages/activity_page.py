@@ -3,7 +3,6 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
-    QLabel,
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
@@ -13,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from models.activity_record import ActivityRecord
 from services.summary_calculator import SummaryCalculator
+from ui.widgets.page_header import PageHeader
 from utils.constants import CATEGORY_COLUMNS
 
 DATE_COLUMN_INDEX = 0
@@ -87,7 +87,7 @@ class ActivityPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        title = QLabel("Aktivitas Bulanan")
+        title = PageHeader("Aktivitas Bulanan", "Isi jumlah kegiatan harian. Gunakan tombol panah untuk berpindah sel.")
         layout.addWidget(title)
 
         self.table = QTableWidget()

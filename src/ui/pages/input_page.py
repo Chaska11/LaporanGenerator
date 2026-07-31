@@ -3,13 +3,11 @@ import datetime
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QSpinBox,
@@ -25,12 +23,14 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
+from ui.widgets.page_header import PageHeader
 from utils.constants import MONTHS
 from utils.report_state import ReportState
 
 
 class InputPage(QWidget):
     activity_generated = Signal(list)
+    show_preview_requested = Signal()
 
     def __init__(
         self,
@@ -65,8 +65,9 @@ class InputPage(QWidget):
         content = QWidget()
         layout = QVBoxLayout(content)
 
-        title = QLabel("Input Laporan")
-        layout.addWidget(title)
+        layout.addWidget(
+            PageHeader("Input Laporan", "Pilih periode laporan, penandatangan, dan pegawai yang direkap.")
+        )
 
         layout.addWidget(self._create_period_group())
         layout.addWidget(self._create_document_info_group())
@@ -117,6 +118,7 @@ class InputPage(QWidget):
 
         self.signing_date_edit = QLineEdit()
         self.signing_date_edit.setPlaceholderText("Contoh: 31 Juli 2026")
+        self.signing_date_edit.setToolTip("Tanggal penandatanganan surat keterangan")
 
         form_layout.addRow(QLabel("Nomor Surat"), self.document_number_edit)
         form_layout.addRow(QLabel("Tanggal TTD"), self.signing_date_edit)
@@ -129,6 +131,7 @@ class InputPage(QWidget):
         form_layout = QFormLayout(group_box)
 
         self.signer_combo = QComboBox()
+        self.signer_combo.setToolTip("Pejabat yang menandatangani surat keterangan")
 
         self.signer_position_edit = QLineEdit()
         self.signer_position_edit.setReadOnly(True)
@@ -150,6 +153,7 @@ class InputPage(QWidget):
         form_layout = QFormLayout(group_box)
 
         self.employee_combo = QComboBox()
+        self.employee_combo.setToolTip("Pegawai yang aktivitasnya direkap dalam laporan")
 
         self.employee_nip_edit = QLineEdit()
         self.employee_nip_edit.setReadOnly(True)
@@ -175,63 +179,75 @@ class InputPage(QWidget):
 
         self.output_folder_edit = QLineEdit()
         self.output_folder_edit.setReadOnly(True)
-        self.output_folder_edit.setPlaceholderText("Belum dipilih")
+        self.output_folder_edit.setPlaceholderText("Belum diatur")
 
-        self.select_folder_button = QPushButton("Pilih Folder")
+        self.output_folder_hint = QLabel("Folder default dapat diubah di halaman Settings.")
+        self.output_folder_hint.setProperty("role", "hint")
 
-        folder_widget = QWidget()
-        folder_layout = QHBoxLayout(folder_widget)
-        folder_layout.setContentsMargins(0, 0, 0, 0)
-        folder_layout.addWidget(self.output_folder_edit)
-        folder_layout.addWidget(self.select_folder_button)
-
-        form_layout.addRow(QLabel("Folder Output"), folder_widget)
+        form_layout.addRow(QLabel("Folder Default"), self.output_folder_edit)
 
         return group_box
 
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        self.generate_activity_button = QPushButton("Buat Kalender")
-        self.generate_docx_button = QPushButton("Generate DOCX")
-        self.generate_pdf_button = QPushButton("Generate PDF")
+        self.master_data_hint = QLabel("")
+        self.master_data_hint.setProperty("role", "hint")
+        self.master_data_hint.setWordWrap(True)
 
-        buttons_layout.addWidget(self.generate_activity_button)
+        self.generate_activity_button = QPushButton("Buat Kalender")
+        self.generate_activity_button.setToolTip("Membangun daftar tanggal untuk periode terpilih")
+
+        self.show_preview_button = QPushButton("Lihat Preview →")
+        self.show_preview_button.setObjectName("primary")
+        self.show_preview_button.setToolTip("Menuju halaman Preview untuk membuat dokumen")
+
+        buttons_layout.addWidget(self.master_data_hint)
         buttons_layout.addStretch()
-        buttons_layout.addWidget(self.generate_docx_button)
-        buttons_layout.addWidget(self.generate_pdf_button)
+        buttons_layout.addWidget(self.generate_activity_button)
+        buttons_layout.addWidget(self.show_preview_button)
 
         return buttons_layout
 
     def _connect_signals(self) -> None:
-        self.select_folder_button.clicked.connect(self._select_output_folder)
         self.generate_activity_button.clicked.connect(self.sync_activity_page)
-        self.generate_docx_button.clicked.connect(self._on_generate_docx)
-        self.generate_pdf_button.clicked.connect(self._on_generate_pdf)
+        self.show_preview_button.clicked.connect(self._on_show_preview)
         self.month_combo.currentIndexChanged.connect(self._update_quarter)
         self.signer_combo.currentIndexChanged.connect(self._update_signer_details)
         self.employee_combo.currentIndexChanged.connect(self._update_employee_details)
 
     def refresh_master_data(self) -> None:
+        signers = self.signer_repository.get_all()
+        employees = self.employee_repository.get_all()
+
         self.signer_combo.clear()
-        self.signer_combo.addItems([signer.name for signer in self.signer_repository.get_all()])
+        self.signer_combo.addItems([signer.name for signer in signers])
 
         self.employee_combo.clear()
-        self.employee_combo.addItems([employee.name for employee in self.employee_repository.get_all()])
+        self.employee_combo.addItems([employee.name for employee in employees])
 
         self._update_signer_details()
         self._update_employee_details()
 
-        if not self.output_folder_edit.text():
-            default_folder = self.app_settings_repository.get_default_output_folder()
-            if default_folder:
-                self.output_folder_edit.setText(default_folder)
+        default_folder = self.app_settings_repository.get_default_output_folder()
+        self.output_folder_edit.setText(default_folder)
+        self.output_folder_hint.setVisible(not bool(default_folder))
 
-    def _select_output_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
+        if not signers or not employees:
+            missing = []
+            if not signers:
+                missing.append("penandatangan")
+            if not employees:
+                missing.append("pegawai")
+            self.master_data_hint.setText(
+                f"Data {', '.join(missing)} belum tersedia. Lengkapi di halaman Settings terlebih dahulu."
+            )
+        else:
+            self.master_data_hint.setText("")
 
-        if folder:
-            self.output_folder_edit.setText(folder)
+    def _on_show_preview(self) -> None:
+        self.sync_activity_page()
+        self.show_preview_requested.emit()
 
     def _update_quarter(self) -> None:
         month_number = MONTHS.index(self.month_combo.currentText()) + 1
@@ -315,63 +331,3 @@ class InputPage(QWidget):
             record.monitoring_suhu_kelembaban = previous.monitoring_suhu_kelembaban
             record.serah_terima_narkotika = previous.serah_terima_narkotika
             record.terima_simpan_fpo = previous.terima_simpan_fpo
-
-    def _on_generate_docx(self) -> None:
-        if not self._validate_input():
-            return
-
-        data, activity_records = self.get_current_data()
-
-        try:
-            output_path = self.document_generator.generate_docx(data, activity_records)
-        except Exception as error:
-            QMessageBox.critical(
-                self,
-                "Generate Gagal",
-                f"Gagal membuat dokumen.\n\n{error}",
-            )
-        else:
-            QMessageBox.information(
-                self,
-                "Generate Berhasil",
-                f"Dokumen berhasil dibuat.\n\nLokasi:\n{output_path}",
-            )
-
-    def _on_generate_pdf(self) -> None:
-        if not self._validate_input():
-            return
-
-        data, activity_records = self.get_current_data()
-
-        try:
-            output_path = self.document_generator.generate_pdf(data, activity_records)
-        except Exception as error:
-            QMessageBox.critical(
-                self,
-                "Generate Gagal",
-                f"Gagal membuat dokumen.\n\n{error}",
-            )
-        else:
-            QMessageBox.information(
-                self,
-                "Generate Berhasil",
-                f"Dokumen berhasil dibuat.\n\nLokasi:\n{output_path}",
-            )
-
-    def get_current_data(self) -> tuple:
-        self.sync_activity_page()
-        return self.report_state.input_data, self.report_state.activity_records
-
-    def validate_input(self) -> bool:
-        return self._validate_input()
-
-    def _validate_input(self) -> bool:
-        if not self.output_folder_edit.text():
-            QMessageBox.warning(
-                self,
-                "Input Belum Lengkap",
-                "Silakan pilih folder output terlebih dahulu.",
-            )
-            return False
-
-        return True

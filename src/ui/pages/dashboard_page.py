@@ -12,6 +12,7 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
+from ui.widgets.page_header import PageHeader
 
 WORKFLOW_STEPS = (
     "1. Atur data master (Pegawai, Penandatangan, Hari Libur, Cuti) di halaman Settings.",
@@ -39,11 +40,9 @@ class DashboardPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        title = QLabel("Dashboard")
-        layout.addWidget(title)
-
-        subtitle = QLabel("Aplikasi Pembuat Laporan Kegiatan Bulanan Farmasi")
-        layout.addWidget(subtitle)
+        layout.addWidget(
+            PageHeader("Dashboard", "Aplikasi Pembuat Laporan Kegiatan Bulanan Farmasi")
+        )
 
         layout.addWidget(self._create_guide_group())
         layout.addWidget(self._create_summary_group())

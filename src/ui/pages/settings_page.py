@@ -30,6 +30,7 @@ from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
 from ui.multi_date_dialog import MultiDateDialog
+from ui.widgets.page_header import PageHeader
 
 DATE_COLUMN_INDEX = 0
 LABEL_COLUMN_INDEX = 1
@@ -57,6 +58,7 @@ class SettingsPage(QWidget):
         self.holiday_repository = holiday_repository
         self.leave_repository = leave_repository
         self.app_settings_repository = app_settings_repository
+        self._dirty = False
 
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -68,10 +70,8 @@ class SettingsPage(QWidget):
         content = QWidget()
         layout = QVBoxLayout(content)
 
-        title = QLabel("Settings")
-        layout.addWidget(title)
+        layout.addWidget(PageHeader("Settings", "Kelola data master: pegawai, penandatangan, hari libur, cuti, dan folder output."))
 
-        layout.addWidget(self._create_application_group())
         layout.addWidget(self._create_employee_master_group())
         layout.addWidget(self._create_signer_master_group())
         layout.addWidget(self._create_holiday_group())
@@ -86,21 +86,7 @@ class SettingsPage(QWidget):
 
         self._connect_signals()
         self._load_data()
-
-    def _create_application_group(self) -> QGroupBox:
-        group_box = QGroupBox("Aplikasi")
-
-        form_layout = QFormLayout(group_box)
-
-        app_name_edit = QLineEdit("Laporan Generator")
-
-        version_edit = QLineEdit("1.0.0")
-        version_edit.setReadOnly(True)
-
-        form_layout.addRow(QLabel("Nama Aplikasi"), app_name_edit)
-        form_layout.addRow(QLabel("Versi"), version_edit)
-
-        return group_box
+        self._update_unsaved_label()
 
     def _create_employee_master_group(self) -> QGroupBox:
         group_box = QGroupBox("Master Pegawai")
@@ -288,8 +274,14 @@ class SettingsPage(QWidget):
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        self.save_settings_button = QPushButton("Simpan Pengaturan")
+        self.unsaved_label = QLabel("Perubahan belum disimpan")
+        self.unsaved_label.setProperty("role", "hint")
+        self.unsaved_label.setVisible(False)
 
+        self.save_settings_button = QPushButton("Simpan Pengaturan")
+        self.save_settings_button.setObjectName("primary")
+
+        buttons_layout.addWidget(self.unsaved_label)
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.save_settings_button)
 
@@ -339,14 +331,48 @@ class SettingsPage(QWidget):
         self.leave_repository.replace_all(self.get_leaves())
         self.app_settings_repository.set_default_output_folder(self.default_folder_edit.text())
 
+        self._dirty = False
+        self._update_unsaved_label()
         self.settings_saved.emit()
         QMessageBox.information(self, "Tersimpan", "Pengaturan berhasil disimpan.")
+
+    def _mark_dirty(self) -> None:
+        self._dirty = True
+        self._update_unsaved_label()
+
+    def _update_unsaved_label(self) -> None:
+        self.unsaved_label.setVisible(self._dirty)
+
+    def is_dirty(self) -> bool:
+        return self._dirty
+
+    def confirm_unsaved(self, parent: QWidget) -> bool:
+        """Prompt when leaving with unsaved changes. Returns True to proceed."""
+        if not self._dirty:
+            return True
+
+        answer = QMessageBox.question(
+            parent,
+            "Perubahan Belum Disimpan",
+            "Ada perubahan yang belum disimpan di halaman Settings.\n"
+            "Simpan sekarang?",
+            QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel,
+            QMessageBox.Save,
+        )
+
+        if answer == QMessageBox.Save:
+            self._on_save_settings()
+            return True
+        if answer == QMessageBox.Discard:
+            return True
+        return False
 
     def _select_default_output_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Pilih Folder")
 
         if folder:
             self.default_folder_edit.setText(folder)
+            self._mark_dirty()
 
     def _add_employee(self) -> None:
         name = self.employee_name_edit.text()
@@ -374,6 +400,8 @@ class SettingsPage(QWidget):
         ):
             field.clear()
 
+        self._mark_dirty()
+
     def _add_signer(self) -> None:
         name = self.signer_name_edit.text()
 
@@ -398,6 +426,8 @@ class SettingsPage(QWidget):
         ):
             field.clear()
 
+        self._mark_dirty()
+
     def _add_holiday(self) -> None:
         name = self.holiday_name_edit.text()
 
@@ -411,6 +441,7 @@ class SettingsPage(QWidget):
             name,
         )
         self.holiday_name_edit.clear()
+        self._mark_dirty()
 
     def _add_leave(self) -> None:
         leave_type = self.leave_type_edit.text()
@@ -425,6 +456,7 @@ class SettingsPage(QWidget):
             leave_type,
         )
         self.leave_type_edit.clear()
+        self._mark_dirty()
 
     def _add_entry_range(
         self,
@@ -457,6 +489,7 @@ class SettingsPage(QWidget):
             for entry_date in dialog.selected_dates():
                 self._add_entry_row(self.holiday_table, entry_date, name)
             self.holiday_name_edit.clear()
+            self._mark_dirty()
 
     def _pick_leave_dates(self) -> None:
         leave_type = self.leave_type_edit.text()
@@ -471,6 +504,7 @@ class SettingsPage(QWidget):
             for entry_date in dialog.selected_dates():
                 self._add_entry_row(self.leave_table, entry_date, leave_type)
             self.leave_type_edit.clear()
+            self._mark_dirty()
 
     def _add_entry_row(self, table: QTableWidget, entry_date: date_type, label: str) -> None:
         row = table.rowCount()
@@ -491,6 +525,7 @@ class SettingsPage(QWidget):
 
         if row >= 0:
             table.removeRow(row)
+            self._mark_dirty()
 
     def get_employees(self) -> list[Employee]:
         return [
