@@ -5,6 +5,7 @@ QWidget {
     font-family: "Segoe UI", Arial, sans-serif;
     font-size: 13px;
     color: #2C3E50;
+    background-color: #F4F6F8;
 }
 
 QMainWindow {
@@ -52,6 +53,7 @@ QGroupBox::title {
     left: 10px;
     padding: 0 6px;
     color: #2C3E50;
+    background-color: #F4F6F8;
 }
 
 /* Buttons */

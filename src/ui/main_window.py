@@ -26,6 +26,7 @@ class MainWindow(QMainWindow):
         "Activity",
         "Preview",
     )
+    DASHBOARD_PAGE_INDEX = 0
     SETTINGS_PAGE_INDEX = 1
     INPUT_PAGE_INDEX = 2
     ACTIVITY_PAGE_INDEX = 3
@@ -133,6 +134,10 @@ class MainWindow(QMainWindow):
         self.settings_page.settings_saved.connect(self.input_page.sync_activity_page)
         self.preview_page.set_input_page(self.input_page)
 
+        self.dashboard_page.set_settings_page(self.settings_page)
+        self.dashboard_page.go_settings_button.clicked.connect(lambda: self._show_page(self.SETTINGS_PAGE_INDEX))
+        self.dashboard_page.go_input_button.clicked.connect(lambda: self._show_page(self.INPUT_PAGE_INDEX))
+
     def _show_page(self, index: int) -> None:
         self.stacked_widget.setCurrentIndex(index)
         self.statusBar().showMessage(self.PAGE_NAMES[index])
@@ -140,7 +145,9 @@ class MainWindow(QMainWindow):
         for button_index, button in enumerate(self.sidebar_buttons):
             button.setChecked(button_index == index)
 
-        if index == self.INPUT_PAGE_INDEX:
+        if index == self.DASHBOARD_PAGE_INDEX:
+            self.dashboard_page.refresh_summary()
+        elif index == self.INPUT_PAGE_INDEX:
             self.input_page.refresh_master_data()
         elif index == self.ACTIVITY_PAGE_INDEX:
             self.input_page.sync_activity_page()
