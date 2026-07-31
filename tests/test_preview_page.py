@@ -1,0 +1,118 @@
+from datetime import date
+from pathlib import Path
+
+from models.activity_record import ActivityRecord
+from models.input_data import InputData
+from services.app_settings_repository import AppSettingsRepository
+from services.document_generator import DocumentGenerator
+from ui.pages.preview_page import PreviewPage
+from utils.report_state import ReportState
+
+
+def _make_state() -> ReportState:
+    state = ReportState()
+    state.input_data = InputData(
+        month="Juli",
+        year=2026,
+        document_number="",
+        output_folder="/tmp",
+        holidays=[],
+        leaves=[],
+        signer_name="dr. Budi Santoso, M.Kes",
+        signer_position="Kepala Instalasi Farmasi",
+        signer_rank="Pembina Tk. I",
+        signer_nip="197001011999031001",
+        employee_name="Siti Aminah, S.Farm., Apt.",
+        employee_nip="198505052010012001",
+        employee_rank="Penata Muda",
+        employee_group="III/a",
+        employee_position="Apoteker Ahli Pertama",
+        quarter=3,
+        signing_date="31 Juli 2026",
+    )
+    state.activity_records = [ActivityRecord(date=date(2026, 7, day), day=day) for day in range(1, 32)]
+    return state
+
+
+def _make_page(monkeypatch) -> PreviewPage:
+    monkeypatch.setattr("ui.pages.preview_page.QMessageBox.information", lambda *args, **kwargs: None)
+    monkeypatch.setattr("ui.pages.preview_page.QMessageBox.critical", lambda *args, **kwargs: None)
+    monkeypatch.setattr("ui.pages.preview_page.QMessageBox.warning", lambda *args, **kwargs: None)
+    return PreviewPage(_make_state(), DocumentGenerator(), AppSettingsRepository())
+
+
+def _patch_dialog(monkeypatch, path: str) -> None:
+    monkeypatch.setattr(
+        "ui.pages.preview_page.QFileDialog.getSaveFileName",
+        lambda *args, **kwargs: (path, ""),
+    )
+
+
+def test_requires_input_data(qapp, db, monkeypatch):
+    monkeypatch.setattr("ui.pages.preview_page.QMessageBox.warning", lambda *args, **kwargs: None)
+    page = PreviewPage(ReportState(), DocumentGenerator(), AppSettingsRepository())
+    _patch_dialog(monkeypatch, "/tmp/x.docx")
+    page._on_generate_docx()
+    assert not Path("/tmp/x.docx").exists()
+
+
+def test_generate_docx_uses_dialog_and_saves(qapp, db, monkeypatch, tmp_path):
+    target = tmp_path / "Laporan_Kegiatan_Farmasi_2026_07.docx"
+    _patch_dialog(monkeypatch, str(target))
+    page = _make_page(monkeypatch)
+
+    def no_converter(*args, **kwargs):
+        raise RuntimeError("no converter")
+
+    monkeypatch.setattr(page.document_generator, "preview_pdf", no_converter)
+
+    page._on_generate_docx()
+
+    assert target.exists()
+    assert "Laporan_Kegiatan_Farmasi_2026_07.docx" in page.status_label.text()
+    assert page.preview_stack.currentIndex() == 1  # content fallback
+    assert page.preview_table.rowCount() == 32  # 31 records + TOTAL
+    assert page.preview_metadata_form.rowCount() == 5
+
+
+def test_generate_docx_cancel_does_nothing(qapp, db, monkeypatch, tmp_path):
+    target = tmp_path / "x.docx"
+    _patch_dialog(monkeypatch, "")
+    page = _make_page(monkeypatch)
+    page._on_generate_docx()
+    assert not target.exists()
+
+
+def test_generate_pdf_failure_shows_fallback(qapp, db, monkeypatch):
+    _patch_dialog(monkeypatch, "/tmp/x.pdf")
+    page = _make_page(monkeypatch)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("converter missing")
+
+    monkeypatch.setattr(page.document_generator, "generate_pdf", fail)
+
+    page._on_generate_pdf()
+    assert page.preview_stack.currentIndex() == 1
+    assert "Preview dokumen memerlukan" in page.status_label.text()
+
+
+def test_generate_pdf_success_shows_real_preview(qapp, db, monkeypatch, tmp_path):
+    pdf_file = tmp_path / "Laporan_Kegiatan_Farmasi_2026_07.pdf"
+    pdf_file.write_bytes(
+        b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
+        b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
+        b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\n"
+        b"trailer<</Size 3/Root 1 0 R>>\n%%EOF\n"
+    )
+    _patch_dialog(monkeypatch, str(pdf_file))
+    page = _make_page(monkeypatch)
+
+    def fake_generate_pdf(data, records, output_path=None):
+        return Path(output_path)
+
+    monkeypatch.setattr(page.document_generator, "generate_pdf", fake_generate_pdf)
+
+    page._on_generate_pdf()
+    assert page.preview_stack.currentIndex() == 0  # QPdfView
+    assert "Laporan_Kegiatan_Farmasi_2026_07.pdf" in page.status_label.text()

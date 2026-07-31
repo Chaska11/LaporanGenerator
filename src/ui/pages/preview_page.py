@@ -1,15 +1,42 @@
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
+from PySide6.QtPdf import QPdfDocument
+from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtWidgets import (
+    QFileDialog,
+    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
+    QScrollArea,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
+from services.summary_calculator import SummaryCalculator
+from utils.constants import CATEGORY_COLUMNS
 from utils.report_state import ReportState
+
+# Content-fallback table (mirrors the Activity page / Word template layout).
+PREVIEW_HEADERS = (
+    "TGL",
+    "Resep Individual",
+    "UDD",
+    "Monitoring Suhu",
+    "Serah Terima Narkotika",
+    "Terima FPO",
+)
+DATE_COLUMN_INDEX = 0
+TOTAL_BACKGROUND_COLOR = QColor("#D9D9D9")
 
 
 class PreviewPage(QWidget):
@@ -17,12 +44,16 @@ class PreviewPage(QWidget):
         self,
         report_state: ReportState,
         document_generator: DocumentGenerator,
+        app_settings_repository: AppSettingsRepository,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
 
         self.report_state = report_state
         self.document_generator = document_generator
+        self.app_settings_repository = app_settings_repository
+        self._last_save_dir: str = ""
+        self._pdf_document: QPdfDocument | None = None
 
         layout = QVBoxLayout(self)
 
@@ -30,8 +61,7 @@ class PreviewPage(QWidget):
         layout.addWidget(title)
 
         layout.addWidget(self._create_preview_group())
-
-        layout.addStretch()
+        layout.addWidget(self._create_status_label())
 
         layout.addLayout(self._create_buttons())
 
@@ -39,18 +69,31 @@ class PreviewPage(QWidget):
 
     def _create_preview_group(self) -> QGroupBox:
         group_box = QGroupBox("Preview")
-
         group_layout = QVBoxLayout(group_box)
-        self.status_label = QLabel("Preview dokumen akan tersedia setelah proses generate.")
-        group_layout.addWidget(self.status_label)
+
+        self.preview_stack = QStackedWidget()
+
+        self.pdf_view = QPdfView()
+        self.pdf_view.setPageMode(QPdfView.PageMode.MultiPage)
+        self.pdf_view.setZoomMode(QPdfView.ZoomMode.FitToWidth)
+        self.pdf_view.setMinimumHeight(480)
+        self.preview_stack.addWidget(self.pdf_view)
+
+        self.preview_stack.addWidget(self._create_content_preview_widget())
+
+        group_layout.addWidget(self.preview_stack)
 
         return group_box
+
+    def _create_status_label(self) -> QLabel:
+        self.status_label = QLabel("Preview dokumen akan tersedia setelah proses generate.")
+        return self.status_label
 
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        self.docx_button = QPushButton("Simpan DOCX")
-        self.pdf_button = QPushButton("Simpan PDF")
+        self.docx_button = QPushButton("Generate DOCX")
+        self.pdf_button = QPushButton("Generate PDF")
 
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.docx_button)
@@ -59,46 +102,173 @@ class PreviewPage(QWidget):
         return buttons_layout
 
     def _connect_signals(self) -> None:
-        self.docx_button.clicked.connect(self._on_save_docx)
-        self.pdf_button.clicked.connect(self._on_save_pdf)
+        self.docx_button.clicked.connect(self._on_generate_docx)
+        self.pdf_button.clicked.connect(self._on_generate_pdf)
+
+    def _create_content_preview_widget(self) -> QWidget:
+        container = QScrollArea()
+        container.setWidgetResizable(True)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+
+        self.preview_metadata_form = QFormLayout()
+        content_layout.addLayout(self.preview_metadata_form)
+
+        self.preview_table = QTableWidget()
+        self.preview_table.setColumnCount(len(PREVIEW_HEADERS))
+        self.preview_table.setHorizontalHeaderLabels(PREVIEW_HEADERS)
+        self.preview_table.verticalHeader().setVisible(False)
+        self.preview_table.setEditTriggers(QTableWidget.NoEditTriggers)
+        content_layout.addWidget(self.preview_table)
+
+        container.setWidget(content)
+        return container
 
     def _validate_input(self) -> bool:
-        if not self.report_state.has_output_folder():
+        if self.report_state.input_data is None or not self.report_state.activity_records:
             QMessageBox.warning(
                 self,
                 "Input Belum Lengkap",
-                "Silakan pilih folder output di halaman Input terlebih dahulu.",
+                "Buat kalender dan isi data laporan di halaman Input terlebih dahulu.",
             )
             return False
 
         return True
 
-    def _on_save_docx(self) -> None:
+    def _choose_save_path(self, file_filter: str, suggested_name: str) -> Path | None:
+        start_dir = self._last_save_dir or self.app_settings_repository.get_default_output_folder() or str(Path.home())
+        default_path = str(Path(start_dir) / suggested_name)
+
+        chosen, _ = QFileDialog.getSaveFileName(
+            self,
+            "Pilih Lokasi Penyimpanan",
+            default_path,
+            file_filter,
+        )
+        if not chosen:
+            return None
+
+        self._last_save_dir = str(Path(chosen).parent)
+        return Path(chosen)
+
+    def _on_generate_docx(self) -> None:
         if not self._validate_input():
             return
 
-        try:
-            output_path = self.document_generator.generate_docx(
-                self.report_state.input_data,
-                self.report_state.activity_records,
-            )
-        except Exception as error:
-            QMessageBox.critical(self, "Generate Gagal", f"Gagal membuat dokumen.\n\n{error}")
-        else:
-            self.status_label.setText(f"DOCX terakhir dibuat:\n{output_path}")
-            QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{output_path}")
-
-    def _on_save_pdf(self) -> None:
-        if not self._validate_input():
+        data = self.report_state.input_data
+        records = self.report_state.activity_records
+        target = self._choose_save_path("Word Document (*.docx)", self.document_generator.output_filename(data))
+        if target is None:
             return
 
         try:
-            output_path = self.document_generator.generate_pdf(
-                self.report_state.input_data,
-                self.report_state.activity_records,
-            )
+            self.document_generator.generate_docx(data, records, target)
         except Exception as error:
             QMessageBox.critical(self, "Generate Gagal", f"Gagal membuat dokumen.\n\n{error}")
+            return
+
+        self._show_preview_for_docx(data, records)
+        self.status_label.setText(f"DOCX tersimpan:\n{target}")
+        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{target}")
+
+    def _on_generate_pdf(self) -> None:
+        if not self._validate_input():
+            return
+
+        data = self.report_state.input_data
+        records = self.report_state.activity_records
+        suggested = self.document_generator.output_filename(data).replace(".docx", ".pdf")
+        target = self._choose_save_path("PDF Document (*.pdf)", suggested)
+        if target is None:
+            return
+
+        try:
+            self.document_generator.generate_pdf(data, records, target)
+        except Exception as error:
+            self._show_content_preview()
+            self.status_label.setText("Preview dokumen memerlukan Microsoft Word/LibreOffice; dokumen DOCX tetap tersimpan.")
+            QMessageBox.critical(
+                self,
+                "Generate Gagal",
+                f"Gagal membuat PDF. DOCX mungkin tetap tersimpan.\n\n{error}",
+            )
+            return
+
+        self._show_pdf_preview(target)
+        self.status_label.setText(f"PDF tersimpan:\n{target}")
+        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{target}")
+
+    def _show_preview_for_docx(self, data, records) -> None:
+        try:
+            pdf_path = self.document_generator.preview_pdf(data, records)
+        except Exception:
+            self._show_content_preview()
+            self.status_label.setText("Preview dokumen memerlukan Microsoft Word/LibreOffice; dokumen DOCX tetap tersimpan.")
         else:
-            self.status_label.setText(f"PDF terakhir dibuat:\n{output_path}")
-            QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{output_path}")
+            self._show_pdf_preview(pdf_path)
+
+    def _show_pdf_preview(self, pdf_path: Path) -> None:
+        self._pdf_document = QPdfDocument(self)
+        self._pdf_document.load(str(pdf_path))
+        self.pdf_view.setDocument(self._pdf_document)
+        self.preview_stack.setCurrentWidget(self.pdf_view)
+
+    def _show_content_preview(self) -> None:
+        self._build_content_preview()
+        self.preview_stack.setCurrentIndex(1)
+
+    def _build_content_preview(self) -> None:
+        data = self.report_state.input_data
+        records = self.report_state.activity_records
+
+        self._clear_metadata_rows()
+        if data:
+            metadata = (
+                ("Periode", f"{data['month']} {data['year']}"),
+                ("Triwulan", str(data["quarter"])),
+                (
+                    "Penandatangan",
+                    f"{data['signer_name']} — {data['signer_position']}, {data['signer_rank']}, NIP {data['signer_nip']}",
+                ),
+                (
+                    "Pegawai",
+                    f"{data['employee_name']} — NIP {data['employee_nip']}, {data['employee_rank']}, {data['employee_group']}",
+                ),
+                ("Tanggal TTD", data["signing_date"]),
+            )
+            for label, value in metadata:
+                self.preview_metadata_form.addRow(QLabel(label), QLabel(value))
+
+        self.preview_table.setRowCount(0)
+        self.preview_table.setRowCount(len(records) + 1)
+
+        for row, record in enumerate(records):
+            self.preview_table.setItem(row, DATE_COLUMN_INDEX, self._table_item(str(record.day)))
+            for column_index, field_name in CATEGORY_COLUMNS.items():
+                item = self._table_item(str(getattr(record, field_name)))
+                item.setTextAlignment(Qt.AlignCenter)
+                self.preview_table.setItem(row, column_index, item)
+
+        totals = SummaryCalculator().calculate(records)
+        total_row = len(records)
+        label_item = self._table_item("TOTAL", bold=True)
+        self.preview_table.setItem(total_row, DATE_COLUMN_INDEX, label_item)
+        for column_index, field_name in CATEGORY_COLUMNS.items():
+            item = self._table_item(str(totals[field_name]), bold=True)
+            item.setTextAlignment(Qt.AlignCenter)
+            self.preview_table.setItem(total_row, column_index, item)
+
+    def _clear_metadata_rows(self) -> None:
+        while self.preview_metadata_form.rowCount() > 0:
+            self.preview_metadata_form.removeRow(0)
+
+    def _table_item(self, text: str, bold: bool = False) -> QTableWidgetItem:
+        item = QTableWidgetItem(text)
+        item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+        if bold:
+            item.setBackground(TOTAL_BACKGROUND_COLOR)
+            font = item.font()
+            font.setBold(True)
+            item.setFont(font)
+        return item

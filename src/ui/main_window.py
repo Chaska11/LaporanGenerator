@@ -88,7 +88,7 @@ class MainWindow(QMainWindow):
             self.activity_planner,
         )
         self.activity_page = ActivityPage()
-        self.preview_page = PreviewPage(self.report_state, self.document_generator)
+        self.preview_page = PreviewPage(self.report_state, self.document_generator, self.app_settings_repository)
 
     def _create_ui(self) -> None:
         central_widget = QWidget()

@@ -1,6 +1,7 @@
 import logging
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 from docx import Document
@@ -34,11 +35,19 @@ class DocumentGenerator:
     def __init__(self) -> None:
         self.summary_calculator = SummaryCalculator()
 
-    def generate_docx(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
+    def generate_docx(
+        self,
+        data: InputData,
+        activity_records: list[ActivityRecord],
+        output_path: Path | None = None,
+    ) -> Path:
         log.info("Generated %s dates", len(activity_records))
 
-        filename = self._generate_output_filename(data)
-        output_path = Path(data["output_folder"]) / filename
+        if output_path is None:
+            filename = self.output_filename(data)
+            output_path = Path(data["output_folder"]) / filename
+        else:
+            output_path = Path(output_path)
 
         document = Document(TEMPLATE_PATH)
 
@@ -54,12 +63,38 @@ class DocumentGenerator:
 
         return output_path
 
-    def generate_pdf(self, data: InputData, activity_records: list[ActivityRecord]) -> Path:
-        docx_path = self.generate_docx(data, activity_records)
-        return self._convert_to_pdf(docx_path)
+    def generate_pdf(
+        self,
+        data: InputData,
+        activity_records: list[ActivityRecord],
+        output_path: Path | None = None,
+    ) -> Path:
+        if output_path is None:
+            filename = self.output_filename(data)
+            docx_path = Path(data["output_folder"]) / filename
+            pdf_path = docx_path.with_suffix(".pdf")
+        else:
+            output_path = Path(output_path)
+            docx_path = output_path.with_suffix(".docx")
+            pdf_path = output_path
 
-    def _convert_to_pdf(self, docx_path: Path) -> Path:
-        pdf_path = docx_path.with_suffix(".pdf")
+        self.generate_docx(data, activity_records, docx_path)
+        return self._convert_to_pdf(docx_path, pdf_path)
+
+    def preview_pdf(
+        self,
+        data: InputData,
+        activity_records: list[ActivityRecord],
+    ) -> Path:
+        """Generate a PDF into a temp folder purely for on-screen preview,
+        so the user's chosen output folder is not cluttered with extra files."""
+        temp_dir = Path(tempfile.mkdtemp(prefix="laporan_preview_"))
+        docx_path = self.generate_docx(data, activity_records, temp_dir / self.output_filename(data))
+        return self._convert_to_pdf(docx_path, temp_dir / self.output_filename(data).replace(".docx", ".pdf"))
+
+    def _convert_to_pdf(self, docx_path: Path, pdf_path: Path | None = None) -> Path:
+        if pdf_path is None:
+            pdf_path = docx_path.with_suffix(".pdf")
 
         if self._convert_with_word(docx_path, pdf_path):
             log.info("PDF saved to: %s (via Microsoft Word)", pdf_path)
@@ -112,7 +147,7 @@ class DocumentGenerator:
 
         return result.returncode == 0 and pdf_path.exists()
 
-    def _generate_output_filename(self, data: InputData) -> str:
+    def output_filename(self, data: InputData) -> str:
         month_number = MONTHS.index(data["month"]) + 1
         return f"Laporan_Kegiatan_Farmasi_{data['year']}_{month_number:02d}.docx"
 
