@@ -104,75 +104,31 @@ Workflow:
 
 # Current Progress
 
-## Sprint 1
+## Fitur yang Sudah Selesai
 
-Selesai:
+Seluruh fitur inti aplikasi telah diimplementasikan dan diuji.
 
-* Git Repository
-* Branch main
-* Virtual Environment
-* Struktur Folder
-* requirements.txt
-* PySide6
-* SQLAlchemy
-* python-docx
-* Main Window
+* **Application Shell** — MainWindow, Sidebar Navigation, Status Bar, QStackedWidget (halaman: Dashboard, Settings, Input, Activity, Preview).
+* **Dashboard** — ringkasan data master, langkah penggunaan, dan tombol pintas.
+* **Settings** — data master pegawai, penandatangan, hari libur, dan cuti (dengan dedupe tanggal); default folder output.
+* **Input** — pemilihan periode (bulan/tahun/triwulan), penandatangan, pegawai yang direkap, nomor surat & tanggal TTD, folder output, dan pemilihan template laporan.
+* **Activity** — kalender bulanan otomatis; isi jumlah kegiatan harian per kategori; baris libur/cuti ditandai (merge + warna); baris TOTAL live; validasi input (hanya bilangan bulat).
+* **Preview** — preview HTML dan PDF; generate DOCX/PDF berjalan asinkron (worker thread) agar UI tetap responsif.
+* **DOCX Generator** — placeholder `${bulan}`, `${nama_pegawai}`, dll. diisi otomatis; placeholder `${nomor_naskah}` dan `${ttd_pengirim}` dibiarkan untuk proses penomoran & TTE di SRIKANDI.
+* **PDF Generator** — konversi via LibreOffice headless.
+* **Multi-Template** — dukungan template laporan berbeda: pemilihan template di Dashboard & Input, impor template `.docx` kustom (deteksi otomatis tabel/layout + dialog pemetaan kolom kategori).
 
----
+## Commit Terakhir
 
-## Sprint 1.2
-
-Selesai:
-
-* Application Shell
-* MainWindow
-* Sidebar Navigation
-* Toolbar Navigation
-* Status Bar
-* QStackedWidget
-* Dashboard Page
-* Input Page
-* Preview Page
-* Settings Page
-
----
-
-## Sprint 2
-
-Selesai:
-
-### Task 1
-
-Input Page Layout
-
-* Header
-* Group Periode
-* Group Informasi Dokumen
-* Group Lokasi Output
-* Tombol Generate DOCX
-* Tombol Generate PDF
-
-### Task 2
-
-Group Periode
-
-Menggunakan:
-
-* QFormLayout
-* QComboBox Bulan
-* QSpinBox Tahun
-
-Group lainnya masih berupa placeholder.
+* `fitur multi-template: pilih & import template, kolom kategori dinamis per template`
 
 ---
 
 # Current Sprint
 
-Sprint 2
+Semua task sprint sebelumnya telah selesai.
 
-Task berikutnya:
-
-Implementasi **Group Informasi Dokumen**.
+Task berikutnya: *dapat ditentukan oleh Technical Lead* (misalnya penyempurnaan UX, penyesuaian template laporan, atau integrasi lanjutan dengan SRIKANDI).
 
 ---
 
@@ -203,11 +159,15 @@ Implementasi **Group Informasi Dokumen**.
 
 # Target Jangka Pendek
 
-Menyelesaikan seluruh struktur UI dan input form sebelum mulai implementasi:
+Sudah selesai:
 
-* Database
-* Business Logic
+* Database (SQLite + SQLAlchemy)
+* Business Logic (ActivityPlanner, HolidayEngine, LeaveEngine, SummaryCalculator)
 * DOCX Generator
 * PDF Generator
 * Integrasi Placeholder
-* Integrasi SRIKANDI
+* Multi-Template (registry, pemilihan, dan impor template kustom)
+
+Sisa (bergantung pada proses di luar aplikasi):
+
+* Integrasi SRIKANDI — penomoran surat & tanda tangan elektronik menggunakan placeholder `${nomor_naskah}` dan `${ttd_pengirim}` pada template Word.
