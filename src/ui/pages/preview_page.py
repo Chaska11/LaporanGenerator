@@ -2,16 +2,20 @@ import html as html_module
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QStackedWidget,
     QTextBrowser,
@@ -197,6 +201,24 @@ def open_file_natively(path: Path) -> None:
         subprocess.run(["xdg-open", str(path)], check=False)
 
 
+class _GenerationWorker(QObject):
+    """Runs a slow generation task (DOCX/PDF + LibreOffice) off the GUI thread."""
+
+    finished = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, work: object) -> None:
+        super().__init__()
+        self._work = work
+
+    def run(self) -> None:
+        try:
+            result = self._work()
+            self.finished.emit(result)
+        except Exception as error:  # noqa: BLE001 - surfaced to the UI
+            self.failed.emit(str(error))
+
+
 class PreviewPage(QWidget):
     def __init__(
         self,
@@ -213,6 +235,12 @@ class PreviewPage(QWidget):
         self._last_save_dir: str = ""
         self._last_generated: Path | None = None
         self._pdf_document: QPdfDocument | None = None
+        self._worker_thread: QThread | None = None
+        self._worker: _GenerationWorker | None = None
+        self._generation_success: object | None = None
+        self._failure_message: str = ""
+        self._failure_detail: str = ""
+        self._progress_dialog: QProgressDialog | None = None
 
         layout = QVBoxLayout(self)
 
@@ -313,20 +341,12 @@ class PreviewPage(QWidget):
         if target is None:
             return
 
-        try:
-            self.document_generator.generate_docx(data, records, target)
-        except Exception as error:
-            QMessageBox.critical(self, "Generate Gagal", f"Gagal membuat dokumen.\n\n{error}")
-            return
-
-        self._last_generated = target
-        self.open_button.setEnabled(True)
-        # Native in-memory preview only — never invoke Microsoft Word in the
-        # background (macOS treats that as automation and prompts for
-        # permission).
-        self._show_content_preview()
-        self.status_label.setText(f"DOCX tersimpan:\n{target}")
-        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{target}")
+        self._run_generation(
+            work=lambda: self.document_generator.generate_docx(data, records, target),
+            on_success=lambda result: self._finalize_docx(result),
+            failure_message="Gagal membuat dokumen.",
+            failure_detail="Gagal membuat dokumen.",
+        )
 
     def _on_generate_pdf(self) -> None:
         if not self._validate_input():
@@ -339,23 +359,114 @@ class PreviewPage(QWidget):
         if target is None:
             return
 
-        try:
-            self.document_generator.generate_pdf(data, records, target)
-        except Exception as error:
-            self._show_content_preview()
-            self.status_label.setText("Gagal membuat PDF (LibreOffice diperlukan); DOCX tetap tersimpan.")
-            QMessageBox.critical(
-                self,
-                "Generate Gagal",
-                f"Gagal membuat PDF. DOCX mungkin tetap tersimpan.\n\n{error}",
-            )
-            return
+        self._run_generation(
+            work=lambda: self.document_generator.generate_pdf(data, records, target),
+            on_success=lambda result: self._finalize_pdf(result),
+            failure_message="Gagal membuat PDF (LibreOffice diperlukan); DOCX tetap tersimpan.",
+            failure_detail="Gagal membuat PDF. DOCX mungkin tetap tersimpan.",
+        )
 
-        self._last_generated = target
+    def _run_generation(
+        self,
+        work: object,
+        on_success: object,
+        failure_message: str,
+        failure_detail: str,
+    ) -> None:
+        """Run a generation task on a background thread and keep the UI
+        responsive while LibreOffice/docx writes are in flight."""
+        self._failure_message = failure_message
+        self._failure_detail = failure_detail
+        self._generation_success = on_success
+
+        self._set_generating(True)
+        self._worker_thread = QThread(self)
+        self._worker = _GenerationWorker(work)
+        self._worker.moveToThread(self._worker_thread)
+
+        self._worker_thread.started.connect(self._worker.run)
+        self._worker.finished.connect(self._on_generation_finished)
+        self._worker.failed.connect(self._on_generation_failed)
+        self._worker.finished.connect(self._worker_thread.quit)
+        self._worker.failed.connect(self._worker_thread.quit)
+        self._worker_thread.finished.connect(self._worker.deleteLater)
+        self._worker_thread.finished.connect(self._worker_thread.deleteLater)
+
+        self._worker_thread.start()
+
+    def _on_generation_finished(self, result: Path) -> None:
+        self._set_generating(False)
+        callback = self._generation_success
+        self._generation_success = None
+        callback(result)
+
+    def _on_generation_failed(self, error: str) -> None:
+        self._set_generating(False)
+        self._generation_success = None
+        self._show_content_preview()
+        self.status_label.setText(self._failure_message)
+        QMessageBox.critical(self, "Generate Gagal", f"{self._failure_detail}\n\n{error}")
+
+    def _set_generating(self, generating: bool) -> None:
+        self.docx_button.setEnabled(not generating)
+        self.pdf_button.setEnabled(not generating)
+        self.open_button.setEnabled(not generating and self._last_generated is not None)
+
+        if generating:
+            self._progress_dialog = QProgressDialog("Membuat dokumen, mohon tunggu...", None, 0, 0, self)
+            self._progress_dialog.setWindowModality(Qt.WindowModal)
+            self._progress_dialog.setCancelButton(None)
+            self._progress_dialog.setMinimumDuration(0)
+            self._progress_dialog.show()
+        else:
+            if self._progress_dialog is not None:
+                self._progress_dialog.close()
+                self._progress_dialog.deleteLater()
+                self._progress_dialog = None
+
+    def is_generating(self) -> bool:
+        thread = self._worker_thread
+        if thread is None:
+            return False
+        try:
+            return thread.isRunning()
+        except RuntimeError:
+            # The QThread was already garbage-collected after finishing.
+            return False
+
+    def wait_for_generation(self) -> None:
+        """Block the calling (GUI) thread until background generation finishes,
+        pumping the event loop so the progress dialog stays responsive. Called
+        from MainWindow.closeEvent so a running QThread is never destroyed
+        mid-work."""
+        if self._progress_dialog is not None:
+            self._progress_dialog.show()
+
+        while self.is_generating():
+            QApplication.processEvents()
+            time.sleep(0.02)
+
+        if self._progress_dialog is not None:
+            self._progress_dialog.close()
+            self._progress_dialog.deleteLater()
+            self._progress_dialog = None
+
+    def _finalize_docx(self, result: Path) -> None:
+        self._last_generated = result
         self.open_button.setEnabled(True)
-        self._show_pdf_preview(target)
-        self.status_label.setText(f"PDF tersimpan:\n{target}")
-        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{target}")
+        # Native in-memory preview only — never invoke Microsoft Word in the
+        # background (macOS treats that as automation and prompts for
+        # permission).
+        self._show_content_preview()
+        self.status_label.setText(f"DOCX tersimpan:\n{result}")
+        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
+
+    def _finalize_pdf(self, result: Path) -> None:
+        self._last_generated = result
+        self.open_button.setEnabled(True)
+        self._show_pdf_preview(result)
+        self.status_label.setText(f"PDF tersimpan:\n{result}")
+        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
 
     def _on_open_document(self) -> None:
         if self._last_generated is None or not self._last_generated.exists():
@@ -367,9 +478,18 @@ class PreviewPage(QWidget):
 
     def _show_pdf_preview(self, pdf_path: Path) -> None:
         self._pdf_document = QPdfDocument(self)
-        self._pdf_document.load(str(pdf_path))
+        self._pdf_document.statusChanged.connect(self._on_pdf_status_changed)
         self.pdf_view.setDocument(self._pdf_document)
+        # QPdfDocument.load is asynchronous; the view stays blank until the
+        # statusChanged(Ready) handler flips the page over.
+        self._pdf_document.load(str(pdf_path))
         self.preview_stack.setCurrentWidget(self.pdf_view)
+
+    def _on_pdf_status_changed(self, status: QPdfDocument.Status) -> None:
+        if status == QPdfDocument.Status.Ready:
+            self.preview_stack.setCurrentWidget(self.pdf_view)
+        elif status == QPdfDocument.Status.Error:
+            self._show_content_preview()
 
     def _show_content_preview(self) -> None:
         self._build_content_preview()
@@ -382,8 +502,8 @@ class PreviewPage(QWidget):
 
     def refresh_preview(self) -> None:
         """Show the HTML content preview when navigating to this page, unless a
-        real generated PDF is already on screen."""
-        if self._pdf_document is not None and self._pdf_document.pageCount() > 0:
+        real generated PDF is already on screen or still loading."""
+        if self.preview_stack.currentWidget() is self.pdf_view:
             return
         self._build_content_preview()
         self.preview_stack.setCurrentWidget(self.preview_browser)

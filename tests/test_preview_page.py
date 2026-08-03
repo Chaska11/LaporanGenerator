@@ -1,5 +1,8 @@
 from datetime import date
 from pathlib import Path
+import time
+
+from PySide6.QtWidgets import QApplication
 
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
@@ -48,6 +51,33 @@ def _patch_dialog(monkeypatch, path: str) -> None:
     )
 
 
+def _pump_until(qapp: QApplication, condition, timeout: float = 10.0) -> None:
+    """Pump the Qt event loop until a condition holds (generation runs on a
+    worker thread). Also drains events so the worker QThread is fully torn
+    down before test teardown."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        qapp.processEvents()
+        if condition():
+            break
+        time.sleep(0.01)
+    qapp.processEvents()
+
+
+def _thread_finished(page: PreviewPage) -> bool:
+    thread = page._worker_thread
+    if thread is None:
+        return True
+    try:
+        return not thread.isRunning()
+    except RuntimeError:
+        return True
+
+
+def _wait_generation(page: PreviewPage, qapp: QApplication, condition) -> None:
+    _pump_until(qapp, lambda: condition() and _thread_finished(page))
+
+
 def test_requires_input_data(qapp, db, monkeypatch):
     monkeypatch.setattr("ui.pages.preview_page.QMessageBox.warning", lambda *args, **kwargs: None)
     page = PreviewPage(ReportState(), DocumentGenerator(), AppSettingsRepository())
@@ -56,17 +86,20 @@ def test_requires_input_data(qapp, db, monkeypatch):
     assert not Path("/tmp/x.docx").exists()
 
 
+def test_wait_for_generation_returns_when_idle(qapp, db, monkeypatch):
+    page = _make_page(monkeypatch)
+    assert page.is_generating() is False
+    page.wait_for_generation()
+
+
 def test_generate_docx_uses_dialog_and_saves(qapp, db, monkeypatch, tmp_path):
     target = tmp_path / "Laporan_Kegiatan_Farmasi_2026_07.docx"
     _patch_dialog(monkeypatch, str(target))
     page = _make_page(monkeypatch)
 
-    def no_converter(*args, **kwargs):
-        raise RuntimeError("no converter")
-
-    monkeypatch.setattr(page.document_generator, "preview_pdf", no_converter)
-
     page._on_generate_docx()
+
+    _wait_generation(page, qapp, lambda: target.exists())
 
     assert target.exists()
     assert "Laporan_Kegiatan_Farmasi_2026_07.docx" in page.status_label.text()
@@ -97,6 +130,7 @@ def test_generate_pdf_failure_shows_fallback(qapp, db, monkeypatch):
     monkeypatch.setattr(page.document_generator, "generate_pdf", fail)
 
     page._on_generate_pdf()
+    _wait_generation(page, qapp, lambda: "DOCX tetap tersimpan" in page.status_label.text())
     assert page.preview_stack.currentIndex() == 1
     assert "DOCX tetap tersimpan" in page.status_label.text()
 
@@ -118,5 +152,6 @@ def test_generate_pdf_success_shows_real_preview(qapp, db, monkeypatch, tmp_path
     monkeypatch.setattr(page.document_generator, "generate_pdf", fake_generate_pdf)
 
     page._on_generate_pdf()
+    _wait_generation(page, qapp, lambda: page.preview_stack.currentIndex() == 0)
     assert page.preview_stack.currentIndex() == 0  # QPdfView
     assert "Laporan_Kegiatan_Farmasi_2026_07.pdf" in page.status_label.text()

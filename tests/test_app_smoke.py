@@ -11,4 +11,5 @@ def test_main_window_wiring(qapp, db):
     assert len(window.report_state.activity_records) == 31
 
     window._show_page(4)
-    assert window.report_state.has_output_folder() is False
+    assert window.report_state.input_data is not None
+    assert window.report_state.input_data["output_folder"] == ""

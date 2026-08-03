@@ -43,3 +43,30 @@ def test_calculate_empty_records():
         "monitoring_trolly_emergency": 0,
         "monitoring_suhu_kelembaban": 0,
     }
+
+
+def test_calculate_excludes_holiday_rows():
+    records = [
+        _record(1, resep=2, udd=3),
+        _record(2, resep=4, terima=1),
+    ]
+    records[1].holiday_name = "Hari Raya"
+
+    totals = SummaryCalculator().calculate(records)
+
+    assert totals["resep_individual"] == 2
+    assert totals["unit_dose_dispensing"] == 3
+    assert totals["menerima_menyimpan_perbekalan"] == 0
+    assert totals["cek_stok_narkotika_oot"] == 0
+
+
+def test_calculate_excludes_leave_rows():
+    records = [
+        _record(1, resep=2),
+        _record(2, resep=4),
+    ]
+    records[1].leave_type = "Cuti"
+
+    totals = SummaryCalculator().calculate(records)
+
+    assert totals["resep_individual"] == 2

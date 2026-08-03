@@ -196,3 +196,18 @@ class MainWindow(QMainWindow):
 
         if index == self.PREVIEW_PAGE_INDEX:
             self.preview_page.refresh_preview()
+
+    def closeEvent(self, event) -> None:
+        # Same unsaved-changes guard as page navigation, applied to closing
+        # the whole window.
+        if self.settings_page.is_dirty() and not self.settings_page.confirm_unsaved(self):
+            event.ignore()
+            return
+
+        # Never destroy a running generation QThread mid-work (LibreOffice
+        # can take up to 60s); wait for it with a live progress dialog.
+        if self.preview_page.is_generating():
+            self.preview_page.wait_for_generation()
+
+        event.accept()
+        super().closeEvent(event)

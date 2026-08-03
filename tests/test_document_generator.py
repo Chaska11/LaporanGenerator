@@ -192,10 +192,3 @@ def test_generate_pdf_to_explicit_path(tmp_path):
     output = DocumentGenerator().generate_pdf(_data(str(tmp_path)), _records(), target)
     assert output == target
     assert target.exists()
-
-
-@pytestmark_pdf
-def test_preview_pdf_returns_existing_pdf(tmp_path):
-    pdf_path = DocumentGenerator().preview_pdf(_data(str(tmp_path)), _records())
-    assert pdf_path.exists()
-    assert pdf_path.suffix == ".pdf"

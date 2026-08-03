@@ -2,7 +2,6 @@ import logging
 import re
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from docx import Document
@@ -83,17 +82,6 @@ class DocumentGenerator:
 
         self.generate_docx(data, activity_records, docx_path)
         return self._convert_to_pdf(docx_path, pdf_path)
-
-    def preview_pdf(
-        self,
-        data: InputData,
-        activity_records: list[ActivityRecord],
-    ) -> Path:
-        """Generate a PDF into a temp folder purely for on-screen preview,
-        so the user's chosen output folder is not cluttered with extra files."""
-        temp_dir = Path(tempfile.mkdtemp(prefix="laporan_preview_"))
-        docx_path = self.generate_docx(data, activity_records, temp_dir / self.output_filename(data))
-        return self._convert_to_pdf(docx_path, temp_dir / self.output_filename(data).replace(".docx", ".pdf"))
 
     def _convert_to_pdf(self, docx_path: Path, pdf_path: Path | None = None) -> Path:
         if pdf_path is None:

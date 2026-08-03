@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from database.db import transaction
 from models.employee import Employee
 from models.holiday import Holiday
 from models.leave import Leave
@@ -343,17 +344,23 @@ class SettingsPage(QWidget):
         if default_folder:
             self.default_folder_edit.setText(default_folder)
 
-    def _on_save_settings(self) -> None:
-        self.employee_repository.replace_all(self.get_employees())
-        self.signer_repository.replace_all(self.get_signers())
-        self.holiday_repository.replace_all(self.get_holidays())
-        self.leave_repository.replace_all(self.get_leaves())
-        self.app_settings_repository.set_default_output_folder(self.default_folder_edit.text())
+    def _on_save_settings(self) -> bool:
+        try:
+            with transaction() as session:
+                self.employee_repository.replace_all(self.get_employees(), session)
+                self.signer_repository.replace_all(self.get_signers(), session)
+                self.holiday_repository.replace_all(self.get_holidays(), session)
+                self.leave_repository.replace_all(self.get_leaves(), session)
+                self.app_settings_repository.set_default_output_folder(self.default_folder_edit.text(), session)
+        except Exception as error:
+            QMessageBox.critical(self, "Gagal Menyimpan", f"Pengaturan tidak dapat disimpan.\n\n{error}")
+            return False
 
         self._dirty = False
         self._update_unsaved_label()
         self.settings_saved.emit()
         QMessageBox.information(self, "Tersimpan", "Pengaturan berhasil disimpan.")
+        return True
 
     def _mark_dirty(self) -> None:
         self._dirty = True
@@ -380,8 +387,9 @@ class SettingsPage(QWidget):
         )
 
         if answer == QMessageBox.Save:
-            self._on_save_settings()
-            return True
+            # Only proceed when the save actually persisted (e.g. a duplicate
+            # date violating the unique constraint keeps the window open).
+            return self._on_save_settings()
         if answer == QMessageBox.Discard:
             return True
         return False
@@ -526,6 +534,12 @@ class SettingsPage(QWidget):
             self._mark_dirty()
 
     def _add_entry_row(self, table: QTableWidget, entry_date: date_type, label: str) -> None:
+        # Skip dates already present so a date can never be entered twice
+        # (mirrors the UNIQUE constraint on the Holiday/Leave tables).
+        for row in range(table.rowCount()):
+            if table.item(row, DATE_COLUMN_INDEX).data(Qt.UserRole) == entry_date:
+                return
+
         row = table.rowCount()
         table.insertRow(row)
 

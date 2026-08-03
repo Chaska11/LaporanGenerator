@@ -50,3 +50,31 @@ def test_settings_page_save_persists_default_folder(qapp, db, monkeypatch):
     page._on_save_settings()
 
     assert AppSettingsRepository().get_default_output_folder() == "/tmp/default-out"
+
+
+def test_duplicate_holiday_date_is_skipped(qapp, db, monkeypatch):
+    page = _make_page(monkeypatch)
+
+    page.holiday_name_edit.setText("Libur Nasional")
+    page.holiday_start_date_edit.setDate(page.holiday_start_date_edit.date())
+    page.holiday_end_date_edit.setDate(page.holiday_start_date_edit.date())
+    page._add_holiday()
+    assert page.holiday_table.rowCount() == 2  # 1 seeded + 1 added
+
+    page.holiday_name_edit.setText("Libur Lain")
+    page._add_holiday()
+    assert page.holiday_table.rowCount() == 2  # duplicate date skipped
+
+
+def test_duplicate_leave_date_is_skipped(qapp, db, monkeypatch):
+    page = _make_page(monkeypatch)
+
+    page.leave_type_edit.setText("Cuti")
+    page.leave_start_date_edit.setDate(page.leave_start_date_edit.date())
+    page.leave_end_date_edit.setDate(page.leave_start_date_edit.date())
+    page._add_leave()
+    assert page.leave_table.rowCount() == 2  # 1 seeded + 1 added
+
+    page.leave_type_edit.setText("Sakit")
+    page._add_leave()
+    assert page.leave_table.rowCount() == 2  # duplicate date skipped

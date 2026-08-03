@@ -3,6 +3,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
+    QMessageBox,
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
@@ -189,16 +190,32 @@ class ActivityPage(QWidget):
         column = item.column()
 
         if column in CATEGORY_COLUMNS:
-            setattr(record, CATEGORY_COLUMNS[column], self._parse_count(item.text()))
+            value = self._parse_count(item.text())
+            if value is None:
+                # Revert the cell to the last valid value instead of letting
+                # garbage silently become 0 (which would corrupt the report).
+                self.table.blockSignals(True)
+                item.setText(str(getattr(record, CATEGORY_COLUMNS[column])))
+                self.table.blockSignals(False)
+                QMessageBox.warning(
+                    self,
+                    "Input Tidak Valid",
+                    "Jumlah kegiatan harus berupa angka bulat (contoh: 0, 3, 10).",
+                )
+                return
+
+            setattr(record, CATEGORY_COLUMNS[column], value)
             self.table.blockSignals(True)
             self._render_total_row()
             self.table.blockSignals(False)
 
-    def _parse_count(self, text: str) -> int:
-        try:
-            return int(text)
-        except ValueError:
+    def _parse_count(self, text: str) -> int | None:
+        stripped = text.strip()
+        if stripped == "":
             return 0
+        if not stripped.isdigit():
+            return None
+        return int(stripped)
 
     def get_records(self) -> list[ActivityRecord]:
         return self._records

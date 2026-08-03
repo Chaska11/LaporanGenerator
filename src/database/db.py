@@ -1,7 +1,8 @@
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from database.base import Base
@@ -30,7 +31,10 @@ SEED_LEAVES = [
     (date(CURRENT_YEAR, 1, 5), "Cuti"),
 ]
 
-engine: Engine | None = None
+# Once set, seed data is never re-inserted (even if the user clears the data
+# later), so the app never fights the user's own deletions.
+DATABASE_SEEDED_KEY = "database_seeded"
+
 SessionLocal: sessionmaker[Session] | None = None
 
 
@@ -39,7 +43,7 @@ def init_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
 
     Accepts either a filesystem path or a SQLAlchemy URL string.
     """
-    global engine, SessionLocal
+    global SessionLocal
 
     raw = str(db_path)
     if raw == ":memory:":
@@ -59,23 +63,59 @@ def init_db(db_path: str | Path = DEFAULT_DB_PATH) -> None:
 
 
 def _seed_if_empty() -> None:
+    """Seed demo master data only on the very first launch.
+
+    Uses a sentinel AppSetting so the seed never runs again, even after the
+    user deletes all data. Pre-existing databases (created before this sentinel
+    existed) are left untouched, not reseeded.
+    """
+    from services.app_settings_repository import AppSettingsRepository
     from services.employee_repository import EmployeeRepository
     from services.holiday_repository import HolidayRepository
     from services.leave_repository import LeaveRepository
     from services.signer_repository import SignerRepository
 
-    if not EmployeeRepository().get_all():
+    settings = AppSettingsRepository()
+    if settings.get(DATABASE_SEEDED_KEY):
+        return
+
+    has_data = bool(
+        EmployeeRepository().get_all()
+        or SignerRepository().get_all()
+        or HolidayRepository().get_all()
+        or LeaveRepository().get_all()
+    )
+
+    if not has_data:
         EmployeeRepository().replace_all(
             [Employee(name=name, nip=nip, rank=rank, group=group, position=position) for name, nip, rank, group, position in SEED_EMPLOYEES]
         )
-    if not SignerRepository().get_all():
         SignerRepository().replace_all(
             [Signer(name=name, position=position, rank=rank, nip=nip) for name, position, rank, nip in SEED_SIGNERS]
         )
-    if not HolidayRepository().get_all():
         HolidayRepository().replace_all([Holiday(date=holiday_date, name=name) for holiday_date, name in SEED_HOLIDAYS])
-    if not LeaveRepository().get_all():
         LeaveRepository().replace_all([Leave(date=leave_date, leave_type=leave_type) for leave_date, leave_type in SEED_LEAVES])
+
+    settings.set(DATABASE_SEEDED_KEY, "1")
+
+
+@contextmanager
+def transaction():
+    """Yield a session that commits on success and rolls back on error.
+
+    Use it to run several repository operations atomically, e.g.::
+
+        with transaction() as session:
+            repo_a.replace_all(rows, session)
+            repo_b.replace_all(rows, session)
+    """
+    with get_session() as session:
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
 
 
 def get_session() -> Session:

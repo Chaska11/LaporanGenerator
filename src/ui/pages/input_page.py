@@ -181,9 +181,6 @@ class InputPage(QWidget):
         self.output_folder_edit.setReadOnly(True)
         self.output_folder_edit.setPlaceholderText("Belum diatur")
 
-        self.output_folder_hint = QLabel("Folder default dapat diubah di halaman Settings.")
-        self.output_folder_hint.setProperty("role", "hint")
-
         form_layout.addRow(QLabel("Folder Default"), self.output_folder_edit)
 
         return group_box
@@ -231,7 +228,6 @@ class InputPage(QWidget):
 
         default_folder = self.app_settings_repository.get_default_output_folder()
         self.output_folder_edit.setText(default_folder)
-        self.output_folder_hint.setVisible(not bool(default_folder))
 
         if not signers or not employees:
             missing = []
@@ -246,7 +242,8 @@ class InputPage(QWidget):
             self.master_data_hint.setText("")
 
     def _on_show_preview(self) -> None:
-        self.sync_activity_page()
+        # Activity rebuild happens in MainWindow._show_page for the Preview
+        # page; calling it here too would rebuild twice in a row.
         self.show_preview_requested.emit()
 
     def _update_quarter(self) -> None:
