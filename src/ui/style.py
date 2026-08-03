@@ -173,7 +173,7 @@ QPushButton#danger:hover {
 
 /* ---------- Inputs ---------- */
 QLineEdit, QComboBox, QSpinBox, QDateEdit {
-    border: 1px solid #C8D0DA;
+    border: 1px solid #A8B4C2;
     border-radius: 7px;
     padding: 7px 9px;
     background-color: #FFFFFF;
@@ -298,7 +298,7 @@ QComboBox::down-arrow {
     image: none;
     border-left: 4px solid transparent;
     border-right: 4px solid transparent;
-    border-top: 5px solid #7A8694;
+    border-top: 5px solid #3D5A80;
     margin-right: 8px;
 }
 
