@@ -81,6 +81,7 @@ class ActivityPage(QWidget):
             | QAbstractItemView.AnyKeyPressed
         )
         self.table.horizontalHeader().setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.ResizeToContents)
+        self.table.setWordWrap(True)
 
         self.table.itemChanged.connect(self._on_item_changed)
         self.table.setItemDelegate(ArrowKeyNavigationDelegate(self.table))

@@ -1,6 +1,6 @@
 import datetime
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
@@ -92,6 +92,8 @@ class InputPage(QWidget):
         group_box = QGroupBox("Periode")
 
         form_layout = QFormLayout(group_box)
+        form_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form_layout.setFormAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.month_combo = QComboBox()
         self.month_combo.addItems(MONTHS)
@@ -114,6 +116,8 @@ class InputPage(QWidget):
         group_box = QGroupBox("Template Laporan")
 
         form_layout = QFormLayout(group_box)
+        form_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form_layout.setFormAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.template_combo = QComboBox()
         self.template_combo.setToolTip("Format tabel kegiatan dan kop surat yang dipakai laporan")
@@ -126,6 +130,8 @@ class InputPage(QWidget):
         group_box = QGroupBox("Informasi Dokumen")
 
         form_layout = QFormLayout(group_box)
+        form_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form_layout.setFormAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.document_number_edit = QLineEdit()
         self.document_number_edit.setReadOnly(True)
@@ -144,6 +150,8 @@ class InputPage(QWidget):
         group_box = QGroupBox("Penandatangan")
 
         form_layout = QFormLayout(group_box)
+        form_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form_layout.setFormAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.signer_combo = QComboBox()
         self.signer_combo.setToolTip("Pejabat yang menandatangani surat keterangan")
@@ -166,6 +174,8 @@ class InputPage(QWidget):
         group_box = QGroupBox("Pegawai yang Direkap")
 
         form_layout = QFormLayout(group_box)
+        form_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form_layout.setFormAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.employee_combo = QComboBox()
         self.employee_combo.setToolTip("Pegawai yang aktivitasnya direkap dalam laporan")
@@ -191,6 +201,8 @@ class InputPage(QWidget):
         group_box = QGroupBox("Lokasi Output")
 
         form_layout = QFormLayout(group_box)
+        form_layout.setLabelAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        form_layout.setFormAlignment(Qt.AlignHCenter | Qt.AlignTop)
 
         self.output_folder_edit = QLineEdit()
         self.output_folder_edit.setReadOnly(True)
@@ -246,6 +258,7 @@ class InputPage(QWidget):
 
         default_folder = self.app_settings_repository.get_default_output_folder()
         self.output_folder_edit.setText(default_folder)
+        self.output_folder_edit.setCursorPosition(0)
 
         if not signers or not employees:
             missing = []
@@ -293,6 +306,7 @@ class InputPage(QWidget):
         month_number = MONTHS.index(self.month_combo.currentText()) + 1
         quarter = (month_number - 1) // 3 + 1
         self.quarter_edit.setText(str(quarter))
+        self.quarter_edit.setCursorPosition(0)
 
     def _update_signer_details(self) -> None:
         signers = self.signer_repository.get_all()
@@ -306,8 +320,11 @@ class InputPage(QWidget):
 
         signer = signers[index]
         self.signer_position_edit.setText(signer.position)
+        self.signer_position_edit.setCursorPosition(0)
         self.signer_rank_edit.setText(signer.rank)
+        self.signer_rank_edit.setCursorPosition(0)
         self.signer_nip_edit.setText(signer.nip)
+        self.signer_nip_edit.setCursorPosition(0)
 
     def _update_employee_details(self) -> None:
         employees = self.employee_repository.get_all()
@@ -322,9 +339,13 @@ class InputPage(QWidget):
 
         employee = employees[index]
         self.employee_nip_edit.setText(employee.nip)
+        self.employee_nip_edit.setCursorPosition(0)
         self.employee_rank_edit.setText(employee.rank)
+        self.employee_rank_edit.setCursorPosition(0)
         self.employee_group_edit.setText(employee.group)
+        self.employee_group_edit.setCursorPosition(0)
         self.employee_position_edit.setText(employee.position)
+        self.employee_position_edit.setCursorPosition(0)
 
     def _get_input_data(self) -> InputData:
         return {

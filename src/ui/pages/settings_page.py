@@ -128,7 +128,11 @@ class SettingsPage(QWidget):
         self.employee_table.setHorizontalHeaderLabels(EMPLOYEE_COLUMNS)
         self._style_table(self.employee_table, stretch_all=True)
         layout.addWidget(self.employee_table)
-        layout.addWidget(self.remove_employee_button)
+
+        remove_employee_row = QHBoxLayout()
+        remove_employee_row.addStretch()
+        remove_employee_row.addWidget(self.remove_employee_button)
+        layout.addLayout(remove_employee_row)
 
         return group_box
 
@@ -165,7 +169,11 @@ class SettingsPage(QWidget):
         self.signer_table.setHorizontalHeaderLabels(SIGNER_COLUMNS)
         self._style_table(self.signer_table, stretch_all=True)
         layout.addWidget(self.signer_table)
-        layout.addWidget(self.remove_signer_button)
+
+        remove_signer_row = QHBoxLayout()
+        remove_signer_row.addStretch()
+        remove_signer_row.addWidget(self.remove_signer_button)
+        layout.addLayout(remove_signer_row)
 
         return group_box
 
@@ -343,6 +351,7 @@ class SettingsPage(QWidget):
         default_folder = self.app_settings_repository.get_default_output_folder()
         if default_folder:
             self.default_folder_edit.setText(default_folder)
+            self.default_folder_edit.setCursorPosition(0)
 
     def _on_save_settings(self) -> bool:
         try:
@@ -399,6 +408,7 @@ class SettingsPage(QWidget):
 
         if folder:
             self.default_folder_edit.setText(folder)
+            self.default_folder_edit.setCursorPosition(0)
             self._mark_dirty()
 
     def _add_employee(self) -> None:

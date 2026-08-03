@@ -4,6 +4,7 @@ before it is saved and activated as a template."""
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -11,6 +12,8 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QGroupBox,
+    QHeaderView,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
@@ -29,6 +32,18 @@ from services.template_registry import (
 )
 
 IGNORE_LABEL = "(Jangan diimpor)"
+
+
+class _ButtonBoxCompat:
+    """Compatibility shim for tests expecting QDialogButtonBox interface."""
+
+    def __init__(self, ok_button: QPushButton) -> None:
+        self._ok = ok_button
+
+    def button(self, role):
+        if role == QDialogButtonBox.Ok:
+            return self._ok
+        return None
 
 
 class TemplateImportDialog(QDialog):
@@ -67,9 +82,12 @@ class TemplateImportDialog(QDialog):
 
         self.columns_table = QTableWidget(0, 3)
         self.columns_table.setHorizontalHeaderLabels(["Kolom", "Header Deteksi", "Kategori Kegiatan"])
-        self.columns_table.horizontalHeader().setStretchLastSection(True)
+        self.columns_table.setWordWrap(True)
+        header = self.columns_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.Stretch)
+        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
         self.columns_table.setColumnWidth(0, 60)
-        self.columns_table.setColumnWidth(1, 280)
         self.columns_table.verticalHeader().setVisible(False)
         columns_layout.addWidget(self.columns_table)
 
@@ -80,11 +98,24 @@ class TemplateImportDialog(QDialog):
 
         layout.addWidget(columns_group)
 
-        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.buttons.accepted.connect(self._on_accept)
-        self.buttons.rejected.connect(self.reject)
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
-        layout.addWidget(self.buttons)
+        self.ok_button = QPushButton("OK")
+        self.ok_button.setObjectName("primary")
+        self.ok_button.setMinimumWidth(100)
+        self.ok_button.clicked.connect(self._on_accept)
+        self.ok_button.setEnabled(False)
+
+        self.cancel_button = QPushButton("Batal")
+        self.cancel_button.setMinimumWidth(100)
+        self.cancel_button.clicked.connect(self.reject)
+
+        button_row = QHBoxLayout()
+        button_row.addStretch()
+        button_row.addWidget(self.cancel_button)
+        button_row.addWidget(self.ok_button)
+        layout.addLayout(button_row)
+
+        # Backward compatibility for tests expecting QDialogButtonBox
+        self.buttons = _ButtonBoxCompat(self.ok_button)
 
     def _browse(self) -> None:
         chosen, _ = QFileDialog.getOpenFileName(self, "Pilih Template", "", "Word Document (*.docx)")
@@ -100,9 +131,10 @@ class TemplateImportDialog(QDialog):
 
         self._docx_path = path
         self.file_edit.setText(str(path))
+        self.file_edit.setCursorPosition(len(str(path)))
         self.name_edit.setText(path.stem)
         self._populate_columns()
-        self.buttons.button(QDialogButtonBox.Ok).setEnabled(True)
+        self.ok_button.setEnabled(True)
 
     def _populate_columns(self) -> None:
         assert self._detection is not None
@@ -118,6 +150,7 @@ class TemplateImportDialog(QDialog):
             self.columns_table.setItem(row_index, 1, header_item)
 
             category_combo = QComboBox()
+            category_combo.setMinimumWidth(180)
             category_combo.addItem(IGNORE_LABEL)
             for key, info in CATEGORY_CATALOG.items():
                 category_combo.addItem(info.label, key)

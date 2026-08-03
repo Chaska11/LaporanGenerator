@@ -188,9 +188,9 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus {
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
     color: #22303F;
-    selection-background-color: #3D5A80;
+    selection-background-color: #EE6C4D;
     selection-color: #FFFFFF;
-    border: 1px solid #C8D0DA;
+    border: 1px solid #E2E6EA;
     outline: 0;
     padding: 4px;
 }
