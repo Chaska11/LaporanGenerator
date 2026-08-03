@@ -13,6 +13,8 @@ from models.signer import Signer
 
 DEFAULT_DB_PATH = Path.home() / ".laporan_generator" / "laporan_generator.db"
 
+CURRENT_YEAR = date.today().year
+
 # Seed data as plain tuples; fresh model instances are created per database so
 # ORM identity keys from one database are never reused on another.
 SEED_EMPLOYEES = [
@@ -22,10 +24,10 @@ SEED_SIGNERS = [
     ("dr. Budi Santoso, M.Kes", "Kepala Instalasi Farmasi", "Pembina Tk. I", "197001011999031001"),
 ]
 SEED_HOLIDAYS = [
-    (date(2026, 1, 1), "Libur Nasional"),
+    (date(CURRENT_YEAR, 1, 1), "Libur Nasional"),
 ]
 SEED_LEAVES = [
-    (date(2026, 1, 5), "Cuti"),
+    (date(CURRENT_YEAR, 1, 5), "Cuti"),
 ]
 
 engine: Engine | None = None

@@ -193,3 +193,6 @@ class MainWindow(QMainWindow):
             self.input_page.refresh_master_data()
         elif index in (self.ACTIVITY_PAGE_INDEX, self.PREVIEW_PAGE_INDEX):
             self.input_page.sync_activity_page()
+
+        if index == self.PREVIEW_PAGE_INDEX:
+            self.preview_page.refresh_preview()

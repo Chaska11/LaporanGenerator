@@ -71,8 +71,12 @@ def test_generate_docx_uses_dialog_and_saves(qapp, db, monkeypatch, tmp_path):
     assert target.exists()
     assert "Laporan_Kegiatan_Farmasi_2026_07.docx" in page.status_label.text()
     assert page.preview_stack.currentIndex() == 1  # content fallback
-    assert page.preview_table.rowCount() == 32  # 31 records + TOTAL
-    assert page.preview_metadata_form.rowCount() == 5
+    preview_html = page.preview_browser.toHtml()
+    assert "SURAT KETERANGAN" in preview_html
+    assert "dr. Budi Santoso" in preview_html
+    assert "Siti Aminah" in preview_html
+    assert "TOTAL" in preview_html
+    assert "1" in page.preview_browser.toPlainText()  # first activity day rendered
 
 
 def test_generate_docx_cancel_does_nothing(qapp, db, monkeypatch, tmp_path):

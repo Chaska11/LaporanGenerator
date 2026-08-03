@@ -17,11 +17,11 @@ from models.activity_record import ActivityRecord
 from models.input_data import InputData
 from services.summary_calculator import SummaryCalculator
 from utils.constants import CATEGORY_COLUMNS, MONTHS, QUARTER_ROMAN
+from utils.resources import resource_path
 
 log = logging.getLogger(__name__)
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-TEMPLATE_PATH = PROJECT_ROOT / "templates" / "laporan_kegiatan_farmasi.docx"
+TEMPLATE_PATH = resource_path("templates/laporan_kegiatan_farmasi.docx")
 
 PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
 

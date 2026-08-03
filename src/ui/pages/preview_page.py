@@ -1,28 +1,26 @@
+import html as html_module
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtWidgets import (
     QFileDialog,
-    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QMessageBox,
     QPushButton,
-    QScrollArea,
     QStackedWidget,
-    QTableWidget,
-    QTableWidgetItem,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
 
+from models.activity_record import ActivityRecord
+from models.input_data import InputData
 from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
 from services.summary_calculator import SummaryCalculator
@@ -30,20 +28,161 @@ from ui.widgets.page_header import PageHeader
 from utils.constants import CATEGORY_COLUMNS, QUARTER_ROMAN
 from utils.report_state import ReportState
 
-# Content-fallback table (mirrors the Activity page / Word template layout).
-PREVIEW_HEADERS = (
-    "TGL",
-    "Resep Individual",
-    "UDD",
-    "Terima & Simpan Perbekalan",
-    "Cek Stok Narkotika & OOT",
-    "Trolly Emergency",
-    "Monitoring Suhu",
+# ---------------------------------------------------------------------------
+# HTML content preview (falls back to this when a real PDF is not available).
+# Mirrors the structure of the official Word template so the preview reads
+# like the final generated document.
+# ---------------------------------------------------------------------------
+
+FONT_FAMILY = "Times New Roman"
+
+KOP_LINES = (
+    "PEMERINTAH PROVINSI JAWA TENGAH",
+    "DINAS KESEHATAN",
+    "RUMAH SAKIT UMUM DAERAH dr. ADHYATMA, MPH",
 )
-DATE_COLUMN_INDEX = 0
-TOTAL_BACKGROUND_COLOR = QColor("#D9D9D9")
-BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")
-BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
+
+KOP_SUB_LINES = (
+    "Jalan Walisongo Km. 8.5 Nomor 137, Kota Semarang, Jawa Tengah, Kode Pos 50185 "
+    "Telepon 024-7605378, 7605297, Faksimile 024-7604398",
+    "Laman https://rsadhyatma.jatengprov.go.id, Pos el rsadhyatma@jatengprov.go.id",
+)
+
+# Merged group header row, then the real column-name row (as in the template).
+TABLE_GROUP_HEADERS = (
+    ("TGL", 1),
+    ("JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK", 2),
+    ("JUMLAH KEGIATAN PENGELOLAAN PERBEKALAN FARMASI", 4),
+)
+
+TABLE_COLUMN_HEADERS = (
+    "TGL",
+    "RESEP INDIVIDUAL",
+    "UNIT DOSE DISPENSING",
+    "MENERIMA DAN MENYIMPAN PERBEKALAN FARMASI",
+    "CEK STOK NARKOTIKA, PSIKOTROPIKA, DAN OOT",
+    "PENGGANTIAN DAN MONITORING TROLLY EMERGENCY",
+    "MONITORING SUHU DAN KELEMBAPAN",
+)
+
+CATEGORY_COLUMN_COUNT = len(CATEGORY_COLUMNS)
+BLOCKED_COLOR = "#3D5A80"
+TOTAL_COLOR = "#D9D9D9"
+
+EMPTY_PREVIEW_HTML = (
+    "<html><body style=\"font-family:'Times New Roman'; font-size:12pt;\">"
+    '<p style="text-align:center; color:#888888; margin-top:140px;">'
+    "Preview dokumen akan tersedia setelah proses generate.</p>"
+    "</body></html>"
+)
+
+
+def _esc(value: object) -> str:
+    return html_module.escape(str(value if value is not None else ""))
+
+
+def _identity_table(rows: list[tuple[str, object]]) -> str:
+    body = "\n".join(
+        f'<tr><td style="width:170px;">{_esc(label)}</td><td style="width:18px;">:</td><td>{_esc(value)}</td></tr>'
+        for label, value in rows
+    )
+    return f'<table cellspacing="0" cellpadding="1"><tbody>{body}</tbody></table>'
+
+
+def _table_rows_html(records: list[ActivityRecord]) -> str:
+    rows: list[str] = []
+    for record in records:
+        day_cell = f'<td style="text-align:center; width:6%;">{record.day}</td>'
+        status = DocumentGenerator._status_label(record)
+        if status:
+            rows.append(
+                f'<tr>{day_cell}'
+                f'<td colspan="{CATEGORY_COLUMN_COUNT}" style="text-align:center; '
+                f'background-color:{BLOCKED_COLOR}; color:#FFFFFF; font-weight:bold;">'
+                f"{_esc(status)}</td></tr>"
+            )
+        else:
+            cells = [day_cell]
+            for field_name in CATEGORY_COLUMNS.values():
+                value = getattr(record, field_name)
+                cells.append(f'<td style="text-align:center;">{_esc(value)}</td>')
+            rows.append("<tr>" + "".join(cells) + "</tr>")
+    return "\n".join(rows)
+
+
+def _totals_row_html(records: list[ActivityRecord]) -> str:
+    totals = SummaryCalculator().calculate(records)
+    cells = [
+        f'<td style="font-weight:bold; width:6%; background-color:{TOTAL_COLOR};">TOTAL</td>'
+    ]
+    for field_name in CATEGORY_COLUMNS.values():
+        cells.append(
+            f'<td style="text-align:center; font-weight:bold; background-color:{TOTAL_COLOR};">'
+            f"{totals[field_name]}</td>"
+        )
+    return "<tr>" + "".join(cells) + "</tr>"
+
+
+def build_preview_html(data: InputData | None, records: list[ActivityRecord]) -> str:
+    if not data or not records:
+        return EMPTY_PREVIEW_HTML
+
+    esc = _esc
+
+    kop = "<br/>".join(
+        f'<div style="text-align:center; font-size:14pt; font-weight:bold;">{esc(line)}</div>' for line in KOP_LINES
+    )
+    kop_sub = "<br/>".join(
+        f'<div style="text-align:center; font-size:9.5pt;">{esc(line)}</div>' for line in KOP_SUB_LINES
+    )
+
+    nomor = data["document_number"] or '<span style="color:#999999;">${nomor_naskah}</span>'
+
+    signer_rows = _identity_table(
+        [("Nama", data["signer_name"]), ("Jabatan", data["signer_position"])]
+    )
+    employee_rows = _identity_table(
+        [
+            ("Nama", data["employee_name"]),
+            ("NIP", data["employee_nip"]),
+            ("Pangkat/Golongan", f'{data["employee_rank"]}/{data["employee_group"]}'),
+            ("Jabatan", data["employee_position"]),
+        ]
+    )
+
+    group_row = "<tr>" + "".join(
+        f'<th colspan="{span}">{esc(header)}</th>' for header, span in TABLE_GROUP_HEADERS
+    ) + "</tr>"
+    column_row = "<tr>" + "".join(f"<th>{esc(header)}</th>" for header in TABLE_COLUMN_HEADERS) + "</tr>"
+
+    table_html = (
+        f'<table border="1" cellspacing="0" cellpadding="4" width="100%" '
+        f'style="font-size:9.5pt; border-collapse:collapse;">'
+        f"{group_row}\n{column_row}\n{_table_rows_html(records)}\n{_totals_row_html(records)}"
+        f"</table>"
+    )
+
+    return f"""<html><body style="font-family:'{FONT_FAMILY}'; font-size:12pt; margin-top:24px; margin-bottom:24px; margin-left:32px; margin-right:32px;">
+{kop}
+{kop_sub}
+<div style="border-bottom-width:2px; border-bottom-style:solid; border-bottom-color:#000000; margin-top:6px; margin-bottom:14px;"></div>
+<div style="text-align:center; font-size:13pt; font-weight:bold; margin-bottom:2px;">SURAT KETERANGAN</div>
+<div style="text-align:center; margin-bottom:14px;">NOMOR. {nomor}</div>
+<p>Yang bertanda tangan di bawah ini:</p>
+{signer_rows}
+<p style="margin-top:8px;">Dengan ini menerangkan bahwa:</p>
+{employee_rows}
+<p style="text-align:justify; margin-top:12px;">Telah melakukan kegiatan penyiapan pelayanan farmasi klinik dan pengelolaan perbekalan farmasi yang dilaksanakan di Instalasi Farmasi RSUD dr. Adhyatma, MPH Provinsi Jawa Tengah periode {esc(data["month"])} {esc(data["year"])} dengan rekapan data sebagai berikut:</p>
+{table_html}
+<p style="text-align:justify; margin-top:12px;">Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagai data dukung SKP Triwulan {esc(QUARTER_ROMAN[data["quarter"]])} tahun {esc(data["year"])}.</p>
+<div style="text-align:right; margin-top:18px;">
+<div>Semarang, {esc(data["signing_date"])}</div>
+<div style="margin-top:26px;">{esc(data["signer_position"])} RSUD dr. Adhyatma, MPH</div>
+<div style="margin-top:76px;">{esc(data["signer_name"])}</div>
+<div>{esc(data["signer_rank"])}</div>
+<div>NIP. {esc(data["signer_nip"])}</div>
+</div>
+</body></html>"""
 
 
 def open_file_natively(path: Path) -> None:
@@ -132,24 +271,10 @@ class PreviewPage(QWidget):
         self.open_button.clicked.connect(self._on_open_document)
 
     def _create_content_preview_widget(self) -> QWidget:
-        container = QScrollArea()
-        container.setWidgetResizable(True)
-
-        content = QWidget()
-        content_layout = QVBoxLayout(content)
-
-        self.preview_metadata_form = QFormLayout()
-        content_layout.addLayout(self.preview_metadata_form)
-
-        self.preview_table = QTableWidget()
-        self.preview_table.setColumnCount(len(PREVIEW_HEADERS))
-        self.preview_table.setHorizontalHeaderLabels(PREVIEW_HEADERS)
-        self.preview_table.verticalHeader().setVisible(False)
-        self.preview_table.setEditTriggers(QTableWidget.NoEditTriggers)
-        content_layout.addWidget(self.preview_table)
-
-        container.setWidget(content)
-        return container
+        self.preview_browser = QTextBrowser()
+        self.preview_browser.setOpenExternalLinks(False)
+        self.preview_browser.setHtml(EMPTY_PREVIEW_HTML)
+        return self.preview_browser
 
     def _validate_input(self) -> bool:
         if self.report_state.input_data is None or not self.report_state.activity_records:
@@ -248,71 +373,17 @@ class PreviewPage(QWidget):
 
     def _show_content_preview(self) -> None:
         self._build_content_preview()
-        self.preview_stack.setCurrentIndex(1)
+        self.preview_stack.setCurrentWidget(self.preview_browser)
 
     def _build_content_preview(self) -> None:
-        data = self.report_state.input_data
-        records = self.report_state.activity_records
+        self.preview_browser.setHtml(
+            build_preview_html(self.report_state.input_data, self.report_state.activity_records)
+        )
 
-        self._clear_metadata_rows()
-        if data:
-            metadata = (
-                ("Periode", f"{data['month']} {data['year']}"),
-                ("Triwulan", f"{QUARTER_ROMAN[data['quarter']]}"),
-                (
-                    "Penandatangan",
-                    f"{data['signer_name']} — {data['signer_position']}, {data['signer_rank']}, NIP {data['signer_nip']}",
-                ),
-                (
-                    "Pegawai",
-                    f"{data['employee_name']} — NIP {data['employee_nip']}, {data['employee_rank']}, {data['employee_group']}",
-                ),
-                ("Tanggal TTD", data["signing_date"]),
-            )
-            for label, value in metadata:
-                self.preview_metadata_form.addRow(QLabel(label), QLabel(value))
-
-        self.preview_table.setRowCount(0)
-        self.preview_table.setRowCount(len(records) + 1)
-
-        for row, record in enumerate(records):
-            self.preview_table.setItem(row, DATE_COLUMN_INDEX, self._table_item(str(record.day)))
-
-            status = DocumentGenerator._status_label(record)
-            if status:
-                item = self._table_item(status)
-                item.setTextAlignment(Qt.AlignCenter)
-                item.setBackground(BLOCKED_BACKGROUND_COLOR)
-                item.setForeground(BLOCKED_TEXT_COLOR)
-                first_column = min(CATEGORY_COLUMNS)
-                self.preview_table.setItem(row, first_column, item)
-                self.preview_table.setSpan(row, first_column, 1, len(CATEGORY_COLUMNS))
-            else:
-                for column_index, field_name in CATEGORY_COLUMNS.items():
-                    value = getattr(record, field_name)
-                    item = self._table_item(str(value) if value else "")
-                    item.setTextAlignment(Qt.AlignCenter)
-                    self.preview_table.setItem(row, column_index, item)
-
-        totals = SummaryCalculator().calculate(records)
-        total_row = len(records)
-        label_item = self._table_item("TOTAL", bold=True)
-        self.preview_table.setItem(total_row, DATE_COLUMN_INDEX, label_item)
-        for column_index, field_name in CATEGORY_COLUMNS.items():
-            item = self._table_item(str(totals[field_name]), bold=True)
-            item.setTextAlignment(Qt.AlignCenter)
-            self.preview_table.setItem(total_row, column_index, item)
-
-    def _clear_metadata_rows(self) -> None:
-        while self.preview_metadata_form.rowCount() > 0:
-            self.preview_metadata_form.removeRow(0)
-
-    def _table_item(self, text: str, bold: bool = False) -> QTableWidgetItem:
-        item = QTableWidgetItem(text)
-        item.setFlags(item.flags() & ~Qt.ItemIsEditable)
-        if bold:
-            item.setBackground(TOTAL_BACKGROUND_COLOR)
-            font = item.font()
-            font.setBold(True)
-            item.setFont(font)
-        return item
+    def refresh_preview(self) -> None:
+        """Show the HTML content preview when navigating to this page, unless a
+        real generated PDF is already on screen."""
+        if self._pdf_document is not None and self._pdf_document.pageCount() > 0:
+            return
+        self._build_content_preview()
+        self.preview_stack.setCurrentWidget(self.preview_browser)

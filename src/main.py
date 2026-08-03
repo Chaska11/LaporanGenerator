@@ -1,6 +1,5 @@
 import logging
 import sys
-from pathlib import Path
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
@@ -8,6 +7,7 @@ from PySide6.QtWidgets import QApplication
 from database.db import init_db
 from ui.main_window import MainWindow
 from ui.style import MAIN_STYLESHEET
+from utils.resources import resource_path
 
 
 def main() -> None:
@@ -17,7 +17,7 @@ def main() -> None:
     app = QApplication(sys.argv)
     app.setStyleSheet(MAIN_STYLESHEET)
 
-    icon_path = Path(__file__).resolve().parent / "resources" / "app.ico"
+    icon_path = resource_path("src/resources/app.ico")
     app.setWindowIcon(QIcon(str(icon_path)))
 
     window = MainWindow()
