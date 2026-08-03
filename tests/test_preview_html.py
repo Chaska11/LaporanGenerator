@@ -2,6 +2,7 @@ from datetime import date
 
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
+from services.template_registry import BUILTIN_TEMPLATE
 from ui.pages.preview_page import build_preview_html
 
 
@@ -13,6 +14,7 @@ def _state() -> InputData:
         output_folder="/tmp",
         holidays=[],
         leaves=[],
+        template_id=BUILTIN_TEMPLATE.id,
         signer_name="dr. Budi Santoso, M.Kes",
         signer_position="Kepala Instalasi Farmasi",
         signer_rank="Pembina Tk. I",
@@ -28,9 +30,10 @@ def _state() -> InputData:
 
 
 def _records() -> list[ActivityRecord]:
+    key = BUILTIN_TEMPLATE.category_keys()[0]
     records = [ActivityRecord(date=date(2026, 7, day), day=day) for day in range(1, 32)]
     records[16].holiday_name = "Hari Raya"  # day 17 -> LIBUR
-    records[0].resep_individual = 3
+    records[0].counts[key] = 3
     return records
 
 

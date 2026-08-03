@@ -15,22 +15,12 @@ from docx.text.run import Run
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
 from services.summary_calculator import SummaryCalculator
-from utils.constants import CATEGORY_COLUMNS, MONTHS, QUARTER_ROMAN
-from utils.resources import resource_path
+from services.template_registry import BUILTIN_TEMPLATE, TemplateDefinition
+from utils.constants import MONTHS, QUARTER_ROMAN
 
 log = logging.getLogger(__name__)
 
-TEMPLATE_PATH = resource_path("templates/laporan_kegiatan_farmasi.docx")
-
 PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
-
-# Row/column layout constants for the activity table.
-# The real template has 2 header rows (a merged group-title row, then the
-# actual column-name row), 31 pre-built data rows (TGL already filled
-# 1..31), and one TOTAL row at the end. There is no "day name" column and
-# no free-text "activity" column — instead there are 5 numeric category
-# columns.
-HEADER_ROW_COUNT = 2
 
 
 class DocumentGenerator:
@@ -42,23 +32,25 @@ class DocumentGenerator:
         data: InputData,
         activity_records: list[ActivityRecord],
         output_path: Path | None = None,
+        template: TemplateDefinition | None = None,
     ) -> Path:
+        template = template or BUILTIN_TEMPLATE
         log.info("Generated %s dates", len(activity_records))
 
         if output_path is None:
-            filename = self.output_filename(data)
+            filename = self.output_filename(data, template)
             output_path = Path(data["output_folder"]) / filename
         else:
             output_path = Path(output_path)
 
-        document = Document(TEMPLATE_PATH)
+        document = Document(str(template.template_path))
 
         self._replace_placeholders(document, data)
 
-        activity_table = self._get_activity_table(document)
+        activity_table = self._get_activity_table(document, template)
         log.info("Activity table loaded")
 
-        self._fill_activity_counts(activity_table, activity_records)
+        self._fill_activity_counts(activity_table, activity_records, template)
 
         document.save(output_path)
         log.info("Document saved to: %s", output_path)
@@ -70,9 +62,11 @@ class DocumentGenerator:
         data: InputData,
         activity_records: list[ActivityRecord],
         output_path: Path | None = None,
+        template: TemplateDefinition | None = None,
     ) -> Path:
+        template = template or BUILTIN_TEMPLATE
         if output_path is None:
-            filename = self.output_filename(data)
+            filename = self.output_filename(data, template)
             docx_path = Path(data["output_folder"]) / filename
             pdf_path = docx_path.with_suffix(".pdf")
         else:
@@ -80,7 +74,7 @@ class DocumentGenerator:
             docx_path = output_path.with_suffix(".docx")
             pdf_path = output_path
 
-        self.generate_docx(data, activity_records, docx_path)
+        self.generate_docx(data, activity_records, docx_path, template)
         return self._convert_to_pdf(docx_path, pdf_path)
 
     def _convert_to_pdf(self, docx_path: Path, pdf_path: Path | None = None) -> Path:
@@ -129,25 +123,29 @@ class DocumentGenerator:
 
         return False
 
-    def output_filename(self, data: InputData) -> str:
+    def output_filename(self, data: InputData, template: TemplateDefinition | None = None) -> str:
+        template = template or BUILTIN_TEMPLATE
         month_number = MONTHS.index(data["month"]) + 1
-        return f"Laporan_Kegiatan_Farmasi_{data['year']}_{month_number:02d}.docx"
+        return f"{template.output_prefix}_{data['year']}_{month_number:02d}.docx"
 
-    def _get_activity_table(self, document: DocxDocument) -> Table:
-        # Only one report template exists today, so there is no ambiguity in
-        # picking the first table. Revisit if multiple templates are added.
-        if not document.tables:
+    def _get_activity_table(self, document: DocxDocument, template: TemplateDefinition) -> Table:
+        if len(document.tables) <= template.table_index:
             raise ValueError("Tidak ditemukan tabel pada template.")
 
-        return document.tables[0]
+        return document.tables[template.table_index]
 
-    def _fill_activity_counts(self, activity_table: Table, activity_records: list[ActivityRecord]) -> None:
-        # The template always ships 31 pre-built data rows (for the longest
-        # possible month) plus a TOTAL row at the end, regardless of the
-        # actual month length. Rows beyond len(activity_records) (e.g. day
-        # 29-31 in a shorter month) are simply left blank, and the TOTAL
-        # row is always the table's last row.
-        first_data_row_index = HEADER_ROW_COUNT
+    def _fill_activity_counts(
+        self,
+        activity_table: Table,
+        activity_records: list[ActivityRecord],
+        template: TemplateDefinition,
+    ) -> None:
+        # The template ships pre-built data rows (for the longest possible
+        # month) plus a TOTAL row at the end. Rows beyond
+        # len(activity_records) (e.g. day 29-31 in a shorter month) are
+        # simply left blank, and the TOTAL row is always the table's last row.
+        category_columns = [column.column_index for column in template.categories]
+        first_data_row_index = template.header_row_count
 
         for offset, record in enumerate(activity_records):
             row = activity_table.rows[first_data_row_index + offset]
@@ -155,20 +153,20 @@ class DocumentGenerator:
             status = self._status_label(record)
             if status:
                 # Merge all category cells so the status spans the row.
-                merged_cell = row.cells[1]
-                for column_index in list(CATEGORY_COLUMNS)[1:]:
+                merged_cell = row.cells[category_columns[0]]
+                for column_index in category_columns[1:]:
                     merged_cell = merged_cell.merge(row.cells[column_index])
                 self._set_cell_text(merged_cell, status)
             else:
-                for column_index, field_name in CATEGORY_COLUMNS.items():
-                    value = getattr(record, field_name)
+                for column in template.categories:
+                    value = record.counts.get(column.key, 0)
                     text = str(value) if value else ""
-                    self._set_cell_text(row.cells[column_index], text)
+                    self._set_cell_text(row.cells[column.column_index], text)
 
-        totals = self.summary_calculator.calculate(activity_records)
+        totals = self.summary_calculator.calculate(activity_records, template.category_keys())
         total_row = activity_table.rows[-1]
-        for column_index, field_name in CATEGORY_COLUMNS.items():
-            self._set_cell_text(total_row.cells[column_index], str(totals[field_name]))
+        for column in template.categories:
+            self._set_cell_text(total_row.cells[column.column_index], str(totals[column.key]))
 
         # Normalize every cell (TGL column, data, status labels, TOTAL row,
         # headers) to centered alignment, horizontally and vertically.

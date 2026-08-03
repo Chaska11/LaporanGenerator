@@ -11,6 +11,7 @@ class InputData(TypedDict):
     output_folder: str
     holidays: list[Holiday]
     leaves: list[Leave]
+    template_id: str
 
     # Signer (pejabat yang menandatangani surat) -> nama_penandatangan, dst.
     signer_name: str

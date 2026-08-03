@@ -1,5 +1,6 @@
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
+from services.template_registry import BUILTIN_TEMPLATE, TemplateDefinition
 
 
 class ReportState:
@@ -9,3 +10,4 @@ class ReportState:
     def __init__(self) -> None:
         self.input_data: InputData | None = None
         self.activity_records: list[ActivityRecord] = []
+        self.template: TemplateDefinition = BUILTIN_TEMPLATE

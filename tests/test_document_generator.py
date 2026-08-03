@@ -11,7 +11,7 @@ from models.input_data import InputData
 from models.leave import Leave
 from services.document_generator import DocumentGenerator
 from services.summary_calculator import SummaryCalculator
-from utils.constants import CATEGORY_COLUMNS
+from services.template_registry import BUILTIN_TEMPLATE
 
 
 def _data(output_folder: str) -> InputData:
@@ -22,6 +22,7 @@ def _data(output_folder: str) -> InputData:
         "output_folder": output_folder,
         "holidays": [Holiday(date=date(2026, 7, 17), name="Hari Raya")],
         "leaves": [Leave(date=date(2026, 7, 20), leave_type="Cuti")],
+        "template_id": BUILTIN_TEMPLATE.id,
         "signer_name": "dr. Budi Santoso, M.Kes",
         "signer_position": "Kepala Instalasi Farmasi",
         "signer_rank": "Pembina Tk. I",
@@ -37,18 +38,21 @@ def _data(output_folder: str) -> InputData:
 
 
 def _records() -> list[ActivityRecord]:
+    keys = BUILTIN_TEMPLATE.category_keys()
     records = []
     for day in range(1, 32):
         records.append(
             ActivityRecord(
                 date=date(2026, 7, day),
                 day=day,
-                resep_individual=day,
-                unit_dose_dispensing=1,
-                menerima_menyimpan_perbekalan=2,
-                cek_stok_narkotika_oot=3,
-                monitoring_trolly_emergency=4,
-                monitoring_suhu_kelembaban=0,
+                counts={
+                    keys[0]: day,
+                    keys[1]: 1,
+                    keys[2]: 2,
+                    keys[3]: 3,
+                    keys[4]: 4,
+                    keys[5]: 0,
+                },
             )
         )
     records[16].holiday_name = "Hari Raya"
@@ -68,7 +72,6 @@ def _all_paragraphs(document: Document) -> list[str]:
 def test_generate_output_filename():
     filename = DocumentGenerator().output_filename(_data("/tmp"))
     assert filename == "Laporan_Kegiatan_Farmasi_2026_07.docx"
-
 
 def test_generate_docx_to_explicit_path(tmp_path):
     target = tmp_path / "custom_name.docx"
@@ -103,20 +106,20 @@ def test_generate_docx_fills_table_and_totals(tmp_path):
     output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
     table = Document(output).tables[0]
 
-    expected_totals = SummaryCalculator().calculate(_records())
+    expected_totals = SummaryCalculator().calculate(_records(), BUILTIN_TEMPLATE.category_keys())
 
     for offset, record in enumerate(_records()):
         row = table.rows[2 + offset]
         if DocumentGenerator._status_label(record):
             continue  # blocked rows show the status string instead
-        for column_index, field_name in CATEGORY_COLUMNS.items():
-            value = getattr(record, field_name)
+        for column in BUILTIN_TEMPLATE.categories:
+            value = record.counts.get(column.key, 0)
             expected = str(value) if value else ""
-            assert row.cells[column_index].text == expected
+            assert row.cells[column.column_index].text == expected
 
     total_row = table.rows[-1]
-    for column_index, field_name in CATEGORY_COLUMNS.items():
-        assert total_row.cells[column_index].text == str(expected_totals[field_name])
+    for column in BUILTIN_TEMPLATE.categories:
+        assert total_row.cells[column.column_index].text == str(expected_totals[column.key])
 
 
 def test_generate_docx_renders_holiday_and_leave_status(tmp_path):
@@ -138,18 +141,13 @@ def test_generate_docx_hides_zero_values(tmp_path):
     all_zero = ActivityRecord(
         date=date(2026, 7, 10),
         day=10,
-        resep_individual=0,
-        unit_dose_dispensing=0,
-        menerima_menyimpan_perbekalan=0,
-        cek_stok_narkotika_oot=0,
-        monitoring_trolly_emergency=0,
-        monitoring_suhu_kelembaban=0,
+        counts={key: 0 for key in BUILTIN_TEMPLATE.category_keys()},
     )
     output = DocumentGenerator().generate_docx(_data(str(tmp_path)), [all_zero])
     table = Document(output).tables[0]
     row = table.rows[2]
-    for column_index, field_name in CATEGORY_COLUMNS.items():
-        assert row.cells[column_index].text == ""
+    for column in BUILTIN_TEMPLATE.categories:
+        assert row.cells[column.column_index].text == ""
 
 
 def test_replace_placeholder_split_across_runs():

@@ -8,6 +8,7 @@ from models.activity_record import ActivityRecord
 from models.input_data import InputData
 from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
+from services.template_registry import BUILTIN_TEMPLATE
 from ui.pages.preview_page import PreviewPage
 from utils.report_state import ReportState
 
@@ -21,6 +22,7 @@ def _make_state() -> ReportState:
         output_folder="/tmp",
         holidays=[],
         leaves=[],
+        template_id=BUILTIN_TEMPLATE.id,
         signer_name="dr. Budi Santoso, M.Kes",
         signer_position="Kepala Instalasi Farmasi",
         signer_rank="Pembina Tk. I",
@@ -146,7 +148,7 @@ def test_generate_pdf_success_shows_real_preview(qapp, db, monkeypatch, tmp_path
     _patch_dialog(monkeypatch, str(pdf_file))
     page = _make_page(monkeypatch)
 
-    def fake_generate_pdf(data, records, output_path=None):
+    def fake_generate_pdf(data, records, output_path=None, template=None):
         return Path(output_path)
 
     monkeypatch.setattr(page.document_generator, "generate_pdf", fake_generate_pdf)

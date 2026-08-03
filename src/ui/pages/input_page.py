@@ -23,13 +23,14 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
+from services.template_registry import TemplateRegistry
 from ui.widgets.page_header import PageHeader
-from utils.constants import CATEGORY_FIELDS, MONTHS
+from utils.constants import MONTHS
 from utils.report_state import ReportState
 
 
 class InputPage(QWidget):
-    activity_generated = Signal(list)
+    activity_generated = Signal(list, object)
     show_preview_requested = Signal()
 
     def __init__(
@@ -54,6 +55,7 @@ class InputPage(QWidget):
         self.report_state = report_state
         self.document_generator = document_generator
         self.activity_planner = activity_planner
+        self.template_registry = TemplateRegistry(app_settings_repository)
 
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
@@ -70,6 +72,7 @@ class InputPage(QWidget):
         )
 
         layout.addWidget(self._create_period_group())
+        layout.addWidget(self._create_template_group())
         layout.addWidget(self._create_document_info_group())
         layout.addWidget(self._create_signer_group())
         layout.addWidget(self._create_employee_group())
@@ -104,6 +107,18 @@ class InputPage(QWidget):
         form_layout.addRow(QLabel("Bulan"), self.month_combo)
         form_layout.addRow(QLabel("Tahun"), self.year_spinbox)
         form_layout.addRow(QLabel("Triwulan"), self.quarter_edit)
+
+        return group_box
+
+    def _create_template_group(self) -> QGroupBox:
+        group_box = QGroupBox("Template Laporan")
+
+        form_layout = QFormLayout(group_box)
+
+        self.template_combo = QComboBox()
+        self.template_combo.setToolTip("Format tabel kegiatan dan kop surat yang dipakai laporan")
+
+        form_layout.addRow(QLabel("Template"), self.template_combo)
 
         return group_box
 
@@ -212,8 +227,11 @@ class InputPage(QWidget):
         self.month_combo.currentIndexChanged.connect(self._update_quarter)
         self.signer_combo.currentIndexChanged.connect(self._update_signer_details)
         self.employee_combo.currentIndexChanged.connect(self._update_employee_details)
+        self.template_combo.currentIndexChanged.connect(self._on_template_changed)
 
     def refresh_master_data(self) -> None:
+        self._refresh_template_combo()
+
         signers = self.signer_repository.get_all()
         employees = self.employee_repository.get_all()
 
@@ -245,6 +263,31 @@ class InputPage(QWidget):
         # Activity rebuild happens in MainWindow._show_page for the Preview
         # page; calling it here too would rebuild twice in a row.
         self.show_preview_requested.emit()
+
+    def _refresh_template_combo(self) -> None:
+        active_id = self.report_state.template.id
+        self.template_combo.blockSignals(True)
+        self.template_combo.clear()
+        for template in self.template_registry.all():
+            self.template_combo.addItem(template.name, template.id)
+            if template.id == active_id:
+                self.template_combo.setCurrentIndex(self.template_combo.count() - 1)
+        self.template_combo.blockSignals(False)
+
+    def sync_template_selection(self) -> None:
+        """Align this page's combo with the globally active template (called
+        after a change on another page or after an import)."""
+        template = self.template_registry.get_active()
+        self.report_state.template = template
+        self._refresh_template_combo()
+
+    def _on_template_changed(self) -> None:
+        template_id = self.template_combo.currentData()
+        template = self.template_registry.get(template_id)
+        if template is None:
+            return
+        self.template_registry.set_active(template_id)
+        self.report_state.template = template
 
     def _update_quarter(self) -> None:
         month_number = MONTHS.index(self.month_combo.currentText()) + 1
@@ -291,6 +334,7 @@ class InputPage(QWidget):
             "output_folder": self.output_folder_edit.text(),
             "holidays": self.holiday_repository.get_all(),
             "leaves": self.leave_repository.get_all(),
+            "template_id": self.report_state.template.id,
             "signer_name": self.signer_combo.currentText(),
             "signer_position": self.signer_position_edit.text(),
             "signer_rank": self.signer_rank_edit.text(),
@@ -310,7 +354,7 @@ class InputPage(QWidget):
         self._restore_entered_counts(records)
         self.report_state.input_data = data
         self.report_state.activity_records = records
-        self.activity_generated.emit(records)
+        self.activity_generated.emit(records, self.report_state.template)
 
     def _restore_entered_counts(self, records: list) -> None:
         # Rebuilding the calendar (e.g. after adding a new holiday in
@@ -323,5 +367,4 @@ class InputPage(QWidget):
             if previous is None:
                 continue
 
-            for field_name in CATEGORY_FIELDS:
-                setattr(record, field_name, getattr(previous, field_name))
+            record.counts = dict(previous.counts)

@@ -1,0 +1,151 @@
+import json
+from pathlib import Path
+
+from docx import Document
+
+from services.app_settings_repository import AppSettingsRepository
+from services.template_registry import (
+    BUILTIN_TEMPLATE,
+    CATEGORY_CATALOG,
+    TemplateImportError,
+    TemplateRegistry,
+    build_imported_definition,
+    detect_template,
+    match_category_key,
+)
+
+
+def _build_synthetic_template(path: Path) -> None:
+    """A .docx with one small table and one wide activity table (day numbers
+    in the first column, category headers in the second header row, and a
+    TOTAL row at the end)."""
+    document = Document()
+
+    # Decoy table: narrower than the activity table, no digits.
+    document.add_table(rows=2, cols=2)
+
+    activity = document.add_table(rows=34, cols=7)
+    activity.cell(0, 0).text = "TGL"
+    activity.cell(0, 1).text = "JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK"
+    activity.cell(0, 5).text = "JUMLAH KEGIATAN PENGELOLAAN PERBEKALAN FARMASI"
+
+    headers = ["TGL", "RESEP INDIVIDUAL", "UDD", "MENERIMA DAN MENYIMPAN PERBEKALAN FARMASI",
+               "CEK STOK NARKOTIKA, PSIKOTROPIKA, DAN OOT", "PENGGANTIAN DAN MONITORING TROLLY EMERGENCY",
+               "MONITORING SUHU DAN KELEMBAPAN"]
+    for column_index, header in enumerate(headers):
+        activity.cell(1, column_index).text = header
+
+    for day in range(1, 32):
+        activity.cell(1 + day, 0).text = str(day)
+        for column_index in range(1, 7):
+            activity.cell(1 + day, column_index).text = "0"
+
+    activity.cell(33, 0).text = "TOTAL"
+
+    document.save(str(path))
+
+
+def test_builtin_template_covers_current_layout():
+    assert BUILTIN_TEMPLATE.id == "laporan_kegiatan_farmasi"
+    assert [column.column_index for column in BUILTIN_TEMPLATE.categories] == [1, 2, 3, 4, 5, 6]
+    assert BUILTIN_TEMPLATE.header_row_count == 2
+    assert BUILTIN_TEMPLATE.data_row_count == 31
+    assert BUILTIN_TEMPLATE.total_row_is_last is True
+    assert BUILTIN_TEMPLATE.date_column_index == 0
+    assert BUILTIN_TEMPLATE.output_prefix == "Laporan_Kegiatan_Farmasi"
+    # Group headers cover exactly the date column + category columns.
+    assert sum(span for _, span in BUILTIN_TEMPLATE.group_headers) == 1 + len(BUILTIN_TEMPLATE.categories)
+    assert len(BUILTIN_TEMPLATE.category_keys()) == 6
+
+
+def test_category_catalog_has_catalog_entries_for_builtin_keys():
+    for key in BUILTIN_TEMPLATE.category_keys():
+        assert key in CATEGORY_CATALOG
+
+
+def test_match_category_key_normalizes_header():
+    assert match_category_key(" RESEP INDIVIDUAL  ") == "resep_individual"
+    assert match_category_key("UDD") == "unit_dose_dispensing"
+    assert match_category_key("Cek Stok Narkotika, Psikotropika, dan OOT") == "cek_stok_narkotika_oot"
+    assert match_category_key("Kolom 1") is None
+
+
+def test_detect_template_finds_activity_table(tmp_path):
+    path = tmp_path / "template.docx"
+    _build_synthetic_template(path)
+
+    detection = detect_template(path)
+
+    assert detection.table_index == 1  # the wide table, not the decoy
+    assert detection.date_column_index == 0
+    assert detection.header_row_count == 2
+    assert detection.data_row_count == 31
+    assert detection.total_row_is_last is True
+    assert len(detection.columns) == 6
+    assert {column.key for column in detection.columns if column.key} == {
+        "resep_individual",
+        "unit_dose_dispensing",
+        "menerima_menyimpan_perbekalan",
+        "cek_stok_narkotika_oot",
+        "monitoring_trolly_emergency",
+        "monitoring_suhu_kelembaban",
+    }
+
+
+def test_detect_template_missing_file_raises(tmp_path):
+    try:
+        detect_template(tmp_path / "nope.docx")
+        raise AssertionError("expected TemplateImportError")
+    except TemplateImportError:
+        pass
+
+
+def test_build_imported_definition_skips_ignored_columns(tmp_path):
+    path = tmp_path / "laporan_custom.docx"
+    _build_synthetic_template(path)
+    detection = detect_template(path)
+
+    selected = [(column.column_index, column.key) for column in detection.columns[:2]]
+    selected.append((detection.columns[2].column_index, None))
+
+    definition = build_imported_definition(path, "Laporan Custom", detection, selected)
+
+    assert definition.name == "Laporan Custom"
+    assert definition.id.startswith("imported_")
+    assert definition.output_prefix.startswith("laporan_custom")
+    assert definition.template_path == path
+    assert len(definition.categories) == 2
+    assert [column.key for column in definition.categories] == [key for _, key in selected if key]
+
+
+def test_registry_persists_and_activates_imported_template(db, tmp_path):
+    path = tmp_path / "laporan_custom.docx"
+    _build_synthetic_template(path)
+    detection = detect_template(path)
+    selected = [(column.column_index, column.key) for column in detection.columns]
+
+    registry = TemplateRegistry(AppSettingsRepository())
+    definition = build_imported_definition(path, "Laporan Custom", detection, selected)
+    registry.save_imported(definition)
+
+    assert [item.id for item in registry.all()] == [BUILTIN_TEMPLATE.id, definition.id]
+    assert registry.get(definition.id) == definition
+
+    registry.set_active(definition.id)
+    assert registry.get_active().id == definition.id
+
+    registry.delete_imported(definition.id)
+    assert registry.get(definition.id) is None
+
+
+def test_registry_active_falls_back_to_builtin(db):
+    registry = TemplateRegistry(AppSettingsRepository())
+    assert registry.get_active().id == BUILTIN_TEMPLATE.id
+
+
+def test_registry_ignores_corrupt_imported_data(db):
+    settings = AppSettingsRepository()
+    settings.set("imported_templates", json.dumps([{"bad": "data"}]))
+
+    registry = TemplateRegistry(settings)
+    assert registry.all() == [BUILTIN_TEMPLATE]

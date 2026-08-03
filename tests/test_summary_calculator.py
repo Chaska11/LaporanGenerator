@@ -2,18 +2,24 @@ from datetime import date
 
 from models.activity_record import ActivityRecord
 from services.summary_calculator import SummaryCalculator
+from services.template_registry import BUILTIN_TEMPLATE
+
+KEYS = BUILTIN_TEMPLATE.category_keys()
+R, UDD, TERIMA, STOK, TROLLY, SUHU = KEYS
 
 
 def _record(day: int, resep=0, udd=0, terima=0, stok=0, trolly=0, suhu=0) -> ActivityRecord:
     return ActivityRecord(
         date=date(2026, 7, day),
         day=day,
-        resep_individual=resep,
-        unit_dose_dispensing=udd,
-        menerima_menyimpan_perbekalan=terima,
-        cek_stok_narkotika_oot=stok,
-        monitoring_trolly_emergency=trolly,
-        monitoring_suhu_kelembaban=suhu,
+        counts={
+            R: resep,
+            UDD: udd,
+            TERIMA: terima,
+            STOK: stok,
+            TROLLY: trolly,
+            SUHU: suhu,
+        },
     )
 
 
@@ -24,24 +30,24 @@ def test_calculate_sums_all_categories():
     ]
     totals = SummaryCalculator().calculate(records)
     assert totals == {
-        "resep_individual": 6,
-        "unit_dose_dispensing": 3,
-        "menerima_menyimpan_perbekalan": 1,
-        "cek_stok_narkotika_oot": 5,
-        "monitoring_trolly_emergency": 6,
-        "monitoring_suhu_kelembaban": 7,
+        R: 6,
+        UDD: 3,
+        TERIMA: 1,
+        STOK: 5,
+        TROLLY: 6,
+        SUHU: 7,
     }
 
 
 def test_calculate_empty_records():
     totals = SummaryCalculator().calculate([])
     assert totals == {
-        "resep_individual": 0,
-        "unit_dose_dispensing": 0,
-        "menerima_menyimpan_perbekalan": 0,
-        "cek_stok_narkotika_oot": 0,
-        "monitoring_trolly_emergency": 0,
-        "monitoring_suhu_kelembaban": 0,
+        R: 0,
+        UDD: 0,
+        TERIMA: 0,
+        STOK: 0,
+        TROLLY: 0,
+        SUHU: 0,
     }
 
 
@@ -54,10 +60,10 @@ def test_calculate_excludes_holiday_rows():
 
     totals = SummaryCalculator().calculate(records)
 
-    assert totals["resep_individual"] == 2
-    assert totals["unit_dose_dispensing"] == 3
-    assert totals["menerima_menyimpan_perbekalan"] == 0
-    assert totals["cek_stok_narkotika_oot"] == 0
+    assert totals[R] == 2
+    assert totals[UDD] == 3
+    assert totals[TERIMA] == 0
+    assert totals[STOK] == 0
 
 
 def test_calculate_excludes_leave_rows():
@@ -69,4 +75,11 @@ def test_calculate_excludes_leave_rows():
 
     totals = SummaryCalculator().calculate(records)
 
-    assert totals["resep_individual"] == 2
+    assert totals[R] == 2
+
+
+def test_calculate_with_custom_keys_only():
+    records = [_record(1, resep=2, udd=3)]
+    totals = SummaryCalculator().calculate(records, category_keys=[R])
+
+    assert totals == {R: 2}

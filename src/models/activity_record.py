@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 
@@ -12,10 +12,7 @@ class ActivityRecord:
     holiday_name: str = ""
     leave_type: str = ""
 
-    # Jumlah kegiatan per kategori (sesuai kolom tabel pada template resmi).
-    resep_individual: int = 0
-    unit_dose_dispensing: int = 0
-    menerima_menyimpan_perbekalan: int = 0
-    cek_stok_narkotika_oot: int = 0
-    monitoring_trolly_emergency: int = 0
-    monitoring_suhu_kelembaban: int = 0
+    # Jumlah kegiatan per kategori. Kunci diambil dari template yang sedang
+    # aktif (TemplateDefinition.categories), sehingga kolom dapat berbeda
+    # antara satu template dengan template lain.
+    counts: dict[str, int] = field(default_factory=dict)

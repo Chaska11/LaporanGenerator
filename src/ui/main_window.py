@@ -17,11 +17,13 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
+from services.template_registry import TemplateRegistry
 from ui.pages.activity_page import ActivityPage
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.input_page import InputPage
 from ui.pages.preview_page import PreviewPage
 from ui.pages.settings_page import SettingsPage
+from ui.template_import_dialog import TemplateImportDialog
 from utils.report_state import ReportState
 
 
@@ -56,6 +58,8 @@ class MainWindow(QMainWindow):
         self.app_settings_repository = AppSettingsRepository()
         self.document_generator = DocumentGenerator()
         self.activity_planner = ActivityPlanner()
+        self.template_registry = TemplateRegistry(self.app_settings_repository)
+        self.report_state.template = self.template_registry.get_active()
 
         self._create_pages()
         self._create_ui()
@@ -70,6 +74,7 @@ class MainWindow(QMainWindow):
             self.signer_repository,
             self.holiday_repository,
             self.leave_repository,
+            self.app_settings_repository,
         )
         self.settings_page = SettingsPage(
             self.employee_repository,
@@ -166,13 +171,33 @@ class MainWindow(QMainWindow):
         self.activity_button.clicked.connect(lambda: self._show_page(3))
         self.preview_button.clicked.connect(lambda: self._show_page(4))
 
-        self.input_page.activity_generated.connect(self.activity_page.load_records)
+        self.input_page.activity_generated.connect(self._on_activity_generated)
         self.settings_page.settings_saved.connect(self.input_page.refresh_master_data)
         self.settings_page.settings_saved.connect(self.input_page.sync_activity_page)
         self.input_page.show_preview_requested.connect(lambda: self._show_page(self.PREVIEW_PAGE_INDEX))
 
         self.dashboard_page.go_settings_button.clicked.connect(lambda: self._show_page(self.SETTINGS_PAGE_INDEX))
         self.dashboard_page.go_input_button.clicked.connect(lambda: self._show_page(self.INPUT_PAGE_INDEX))
+        self.dashboard_page.template_changed.connect(self._on_template_changed)
+        self.dashboard_page.import_template_requested.connect(self._import_template)
+
+    def _on_activity_generated(self, records: list, template) -> None:
+        self.activity_page.load_records(records, template)
+
+    def _on_template_changed(self, template_id: str) -> None:
+        self.template_registry.set_active(template_id)
+        template = self.template_registry.get_active()
+        self.report_state.template = template
+        self.input_page.sync_template_selection()
+        self.input_page.sync_activity_page()
+
+    def _import_template(self) -> None:
+        dialog = TemplateImportDialog(self.template_registry, self)
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+        self.report_state.template = self.template_registry.get_active()
+        self.dashboard_page.refresh_summary()
+        self.input_page.sync_template_selection()
 
     def _show_page(self, index: int) -> None:
         # Warn before leaving Settings with unsaved changes.

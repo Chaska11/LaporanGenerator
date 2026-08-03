@@ -28,8 +28,9 @@ from models.input_data import InputData
 from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
 from services.summary_calculator import SummaryCalculator
+from services.template_registry import BUILTIN_TEMPLATE, CATEGORY_CATALOG, TemplateDefinition
 from ui.widgets.page_header import PageHeader
-from utils.constants import CATEGORY_COLUMNS, QUARTER_ROMAN
+from utils.constants import QUARTER_ROMAN
 from utils.report_state import ReportState
 
 # ---------------------------------------------------------------------------
@@ -38,38 +39,6 @@ from utils.report_state import ReportState
 # like the final generated document.
 # ---------------------------------------------------------------------------
 
-FONT_FAMILY = "Times New Roman"
-
-KOP_LINES = (
-    "PEMERINTAH PROVINSI JAWA TENGAH",
-    "DINAS KESEHATAN",
-    "RUMAH SAKIT UMUM DAERAH dr. ADHYATMA, MPH",
-)
-
-KOP_SUB_LINES = (
-    "Jalan Walisongo Km. 8.5 Nomor 137, Kota Semarang, Jawa Tengah, Kode Pos 50185 "
-    "Telepon 024-7605378, 7605297, Faksimile 024-7604398",
-    "Laman https://rsadhyatma.jatengprov.go.id, Pos el rsadhyatma@jatengprov.go.id",
-)
-
-# Merged group header row, then the real column-name row (as in the template).
-TABLE_GROUP_HEADERS = (
-    ("TGL", 1),
-    ("JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK", 2),
-    ("JUMLAH KEGIATAN PENGELOLAAN PERBEKALAN FARMASI", 4),
-)
-
-TABLE_COLUMN_HEADERS = (
-    "TGL",
-    "RESEP INDIVIDUAL",
-    "UNIT DOSE DISPENSING",
-    "MENERIMA DAN MENYIMPAN PERBEKALAN FARMASI",
-    "CEK STOK NARKOTIKA, PSIKOTROPIKA, DAN OOT",
-    "PENGGANTIAN DAN MONITORING TROLLY EMERGENCY",
-    "MONITORING SUHU DAN KELEMBAPAN",
-)
-
-CATEGORY_COLUMN_COUNT = len(CATEGORY_COLUMNS)
 BLOCKED_COLOR = "#3D5A80"
 TOTAL_COLOR = "#D9D9D9"
 
@@ -93,7 +62,8 @@ def _identity_table(rows: list[tuple[str, object]]) -> str:
     return f'<table cellspacing="0" cellpadding="1"><tbody>{body}</tbody></table>'
 
 
-def _table_rows_html(records: list[ActivityRecord]) -> str:
+def _table_rows_html(records: list[ActivityRecord], template: TemplateDefinition) -> str:
+    category_count = len(template.categories)
     rows: list[str] = []
     for record in records:
         day_cell = f'<td style="text-align:center; width:6%;">{record.day}</td>'
@@ -101,43 +71,48 @@ def _table_rows_html(records: list[ActivityRecord]) -> str:
         if status:
             rows.append(
                 f'<tr>{day_cell}'
-                f'<td colspan="{CATEGORY_COLUMN_COUNT}" style="text-align:center; '
+                f'<td colspan="{category_count}" style="text-align:center; '
                 f'background-color:{BLOCKED_COLOR}; color:#FFFFFF; font-weight:bold;">'
                 f"{_esc(status)}</td></tr>"
             )
         else:
             cells = [day_cell]
-            for field_name in CATEGORY_COLUMNS.values():
-                value = getattr(record, field_name)
+            for column in template.categories:
+                value = record.counts.get(column.key, 0)
                 cells.append(f'<td style="text-align:center;">{_esc(value)}</td>')
             rows.append("<tr>" + "".join(cells) + "</tr>")
     return "\n".join(rows)
 
 
-def _totals_row_html(records: list[ActivityRecord]) -> str:
-    totals = SummaryCalculator().calculate(records)
+def _totals_row_html(records: list[ActivityRecord], template: TemplateDefinition) -> str:
+    totals = SummaryCalculator().calculate(records, template.category_keys())
     cells = [
         f'<td style="font-weight:bold; width:6%; background-color:{TOTAL_COLOR};">TOTAL</td>'
     ]
-    for field_name in CATEGORY_COLUMNS.values():
+    for column in template.categories:
         cells.append(
             f'<td style="text-align:center; font-weight:bold; background-color:{TOTAL_COLOR};">'
-            f"{totals[field_name]}</td>"
+            f"{totals[column.key]}</td>"
         )
     return "<tr>" + "".join(cells) + "</tr>"
 
 
-def build_preview_html(data: InputData | None, records: list[ActivityRecord]) -> str:
+def build_preview_html(
+    data: InputData | None,
+    records: list[ActivityRecord],
+    template: TemplateDefinition | None = None,
+) -> str:
     if not data or not records:
         return EMPTY_PREVIEW_HTML
 
+    template = template or BUILTIN_TEMPLATE
     esc = _esc
 
     kop = "<br/>".join(
-        f'<div style="text-align:center; font-size:14pt; font-weight:bold;">{esc(line)}</div>' for line in KOP_LINES
+        f'<div style="text-align:center; font-size:14pt; font-weight:bold;">{esc(line)}</div>' for line in template.kop
     )
     kop_sub = "<br/>".join(
-        f'<div style="text-align:center; font-size:9.5pt;">{esc(line)}</div>' for line in KOP_SUB_LINES
+        f'<div style="text-align:center; font-size:9.5pt;">{esc(line)}</div>' for line in template.kop_sub
     )
 
     nomor = data["document_number"] or '<span style="color:#999999;">${nomor_naskah}</span>'
@@ -155,18 +130,20 @@ def build_preview_html(data: InputData | None, records: list[ActivityRecord]) ->
     )
 
     group_row = "<tr>" + "".join(
-        f'<th colspan="{span}">{esc(header)}</th>' for header, span in TABLE_GROUP_HEADERS
+        f'<th colspan="{span}">{esc(header)}</th>' for header, span in template.group_headers
     ) + "</tr>"
-    column_row = "<tr>" + "".join(f"<th>{esc(header)}</th>" for header in TABLE_COLUMN_HEADERS) + "</tr>"
+    column_row = "<tr>" + "".join(
+        f"<th>{esc(CATEGORY_CATALOG[column.key].header)}</th>" for column in template.categories
+    ) + "</tr>"
 
     table_html = (
         f'<table border="1" cellspacing="0" cellpadding="4" width="100%" '
         f'style="font-size:9.5pt; border-collapse:collapse;">'
-        f"{group_row}\n{column_row}\n{_table_rows_html(records)}\n{_totals_row_html(records)}"
+        f"{group_row}\n{column_row}\n{_table_rows_html(records, template)}\n{_totals_row_html(records, template)}"
         f"</table>"
     )
 
-    return f"""<html><body style="font-family:'{FONT_FAMILY}'; font-size:12pt; margin-top:24px; margin-bottom:24px; margin-left:32px; margin-right:32px;">
+    return f"""<html><body style="font-family:'{template.font_family}'; font-size:12pt; margin-top:24px; margin-bottom:24px; margin-left:32px; margin-right:32px;">
 {kop}
 {kop_sub}
 <div style="border-bottom-width:2px; border-bottom-style:solid; border-bottom-color:#000000; margin-top:6px; margin-bottom:14px;"></div>
@@ -337,12 +314,13 @@ class PreviewPage(QWidget):
 
         data = self.report_state.input_data
         records = self.report_state.activity_records
-        target = self._choose_save_path("Word Document (*.docx)", self.document_generator.output_filename(data))
+        template = self.report_state.template
+        target = self._choose_save_path("Word Document (*.docx)", self.document_generator.output_filename(data, template))
         if target is None:
             return
 
         self._run_generation(
-            work=lambda: self.document_generator.generate_docx(data, records, target),
+            work=lambda: self.document_generator.generate_docx(data, records, target, template),
             on_success=lambda result: self._finalize_docx(result),
             failure_message="Gagal membuat dokumen.",
             failure_detail="Gagal membuat dokumen.",
@@ -354,13 +332,14 @@ class PreviewPage(QWidget):
 
         data = self.report_state.input_data
         records = self.report_state.activity_records
-        suggested = self.document_generator.output_filename(data).replace(".docx", ".pdf")
+        template = self.report_state.template
+        suggested = self.document_generator.output_filename(data, template).replace(".docx", ".pdf")
         target = self._choose_save_path("PDF Document (*.pdf)", suggested)
         if target is None:
             return
 
         self._run_generation(
-            work=lambda: self.document_generator.generate_pdf(data, records, target),
+            work=lambda: self.document_generator.generate_pdf(data, records, target, template),
             on_success=lambda result: self._finalize_pdf(result),
             failure_message="Gagal membuat PDF (LibreOffice diperlukan); DOCX tetap tersimpan.",
             failure_detail="Gagal membuat PDF. DOCX mungkin tetap tersimpan.",
@@ -497,7 +476,11 @@ class PreviewPage(QWidget):
 
     def _build_content_preview(self) -> None:
         self.preview_browser.setHtml(
-            build_preview_html(self.report_state.input_data, self.report_state.activity_records)
+            build_preview_html(
+                self.report_state.input_data,
+                self.report_state.activity_records,
+                self.report_state.template,
+            )
         )
 
     def refresh_preview(self) -> None:

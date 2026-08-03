@@ -13,33 +13,12 @@ from PySide6.QtWidgets import (
 
 from models.activity_record import ActivityRecord
 from services.summary_calculator import SummaryCalculator
+from services.template_registry import BUILTIN_TEMPLATE, CATEGORY_CATALOG, TemplateDefinition
 from ui.widgets.page_header import PageHeader
-from utils.constants import CATEGORY_COLUMNS
 
 DATE_COLUMN_INDEX = 0
 
-FIRST_CATEGORY_COLUMN = min(CATEGORY_COLUMNS)
-CATEGORY_COLUMN_COUNT = len(CATEGORY_COLUMNS)
-
-# Short labels for readability; full template wording kept as tooltip.
-COLUMN_HEADERS = (
-    "TGL",
-    "Resep Individual",
-    "UDD",
-    "Terima & Simpan Perbekalan",
-    "Cek Stok Narkotika & OOT",
-    "Trolly Emergency",
-    "Monitoring Suhu",
-)
-COLUMN_TOOLTIPS = (
-    "TGL",
-    "RESEP INDIVIDUAL",
-    "UNIT DOSE DISPENSING",
-    "MENERIMA DAN MENYIMPAN PERBEKALAN FARMASI",
-    "CEK STOK NARKOTIKA, PSIKOTROPIKA, DAN OOT",
-    "PENGGANTIAN DAN MONITORING TROLLY EMERGENCY",
-    "MONITORING SUHU DAN KELEMBAPAN",
-)
+FIRST_CATEGORY_COLUMN = 1
 
 # Saturday/Sunday index per Python's date.weekday() (5 = Sat, 6 = Sun).
 WEEKEND_WEEKDAYS = (5, 6)
@@ -94,11 +73,6 @@ class ActivityPage(QWidget):
         layout.addWidget(title)
 
         self.table = QTableWidget()
-        self.table.setColumnCount(len(COLUMN_HEADERS))
-        self.table.setHorizontalHeaderLabels(COLUMN_HEADERS)
-        for column, tooltip in enumerate(COLUMN_TOOLTIPS):
-            self.table.horizontalHeaderItem(column).setToolTip(tooltip)
-
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(
@@ -107,17 +81,21 @@ class ActivityPage(QWidget):
             | QAbstractItemView.AnyKeyPressed
         )
         self.table.horizontalHeader().setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.ResizeToContents)
-        for column_index in CATEGORY_COLUMNS:
-            self.table.horizontalHeader().setSectionResizeMode(column_index, QHeaderView.Stretch)
 
         self.table.itemChanged.connect(self._on_item_changed)
         self.table.setItemDelegate(ArrowKeyNavigationDelegate(self.table))
         layout.addWidget(self.table)
 
         self._records: list[ActivityRecord] = []
+        self._template: TemplateDefinition = BUILTIN_TEMPLATE
         self.summary_calculator = SummaryCalculator()
 
-    def load_records(self, records: list[ActivityRecord]) -> None:
+    def load_records(self, records: list[ActivityRecord], template: TemplateDefinition | None = None) -> None:
+        if template is not None:
+            self._template = template
+
+        categories = self._template.categories
+        self._configure_columns(categories)
         self._records = records
 
         self.table.blockSignals(True)
@@ -138,8 +116,8 @@ class ActivityPage(QWidget):
             if blocked_label:
                 self._fill_blocked_row(row, blocked_label)
             else:
-                for column_index, field_name in CATEGORY_COLUMNS.items():
-                    value = getattr(record, field_name)
+                for column_index, column in enumerate(categories, start=FIRST_CATEGORY_COLUMN):
+                    value = record.counts.get(column.key, 0)
                     item = QTableWidgetItem(str(value))
                     item.setTextAlignment(Qt.AlignCenter)
                     item.setForeground(NORMAL_TEXT_COLOR)
@@ -149,18 +127,26 @@ class ActivityPage(QWidget):
         self._render_total_row()
         self.table.blockSignals(False)
 
+    def _configure_columns(self, categories) -> None:
+        headers = ["TGL"] + [CATEGORY_CATALOG[column.key].label for column in categories]
+        self.table.setColumnCount(len(headers))
+        self.table.setHorizontalHeaderLabels(headers)
+        for column_index, column in enumerate(categories, start=FIRST_CATEGORY_COLUMN):
+            self.table.horizontalHeaderItem(column_index).setToolTip(CATEGORY_CATALOG[column.key].tooltip)
+            self.table.horizontalHeader().setSectionResizeMode(column_index, QHeaderView.Stretch)
+
     def _render_total_row(self) -> None:
         # Mirrors DocumentGenerator's TOTAL row so the user sees, live,
         # exactly what will end up in the generated Word document.
         total_row = len(self._records)
-        totals = self.summary_calculator.calculate(self._records)
+        totals = self.summary_calculator.calculate(self._records, self._template.category_keys())
 
         label_item = self._read_only_item("TOTAL", TOTAL_BACKGROUND_COLOR)
         self._make_bold(label_item)
         self.table.setItem(total_row, DATE_COLUMN_INDEX, label_item)
 
-        for column_index, field_name in CATEGORY_COLUMNS.items():
-            item = self._read_only_item(str(totals[field_name]), TOTAL_BACKGROUND_COLOR)
+        for column_index, column in enumerate(self._template.categories, start=FIRST_CATEGORY_COLUMN):
+            item = self._read_only_item(str(totals[column.key]), TOTAL_BACKGROUND_COLOR)
             item.setTextAlignment(Qt.AlignCenter)
             self._make_bold(item)
             self.table.setItem(total_row, column_index, item)
@@ -176,7 +162,7 @@ class ActivityPage(QWidget):
         item.setTextAlignment(Qt.AlignCenter)
 
         self.table.setItem(row, FIRST_CATEGORY_COLUMN, item)
-        self.table.setSpan(row, FIRST_CATEGORY_COLUMN, 1, CATEGORY_COLUMN_COUNT)
+        self.table.setSpan(row, FIRST_CATEGORY_COLUMN, 1, len(self._template.categories))
 
     def _on_item_changed(self, item: QTableWidgetItem) -> None:
         row = item.row()
@@ -189,13 +175,15 @@ class ActivityPage(QWidget):
         record = self._records[row]
         column = item.column()
 
-        if column in CATEGORY_COLUMNS:
+        category_index = column - FIRST_CATEGORY_COLUMN
+        if 0 <= category_index < len(self._template.categories):
+            key = self._template.categories[category_index].key
             value = self._parse_count(item.text())
             if value is None:
                 # Revert the cell to the last valid value instead of letting
                 # garbage silently become 0 (which would corrupt the report).
                 self.table.blockSignals(True)
-                item.setText(str(getattr(record, CATEGORY_COLUMNS[column])))
+                item.setText(str(record.counts.get(key, 0)))
                 self.table.blockSignals(False)
                 QMessageBox.warning(
                     self,
@@ -204,7 +192,7 @@ class ActivityPage(QWidget):
                 )
                 return
 
-            setattr(record, CATEGORY_COLUMNS[column], value)
+            record.counts[key] = value
             self.table.blockSignals(True)
             self._render_total_row()
             self.table.blockSignals(False)
