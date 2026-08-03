@@ -140,23 +140,48 @@ class DocumentGenerator:
         activity_records: list[ActivityRecord],
         template: TemplateDefinition,
     ) -> None:
+        if not template.categories:
+            raise ValueError("Template tidak memiliki kolom kategori kegiatan.")
+
         # The template ships pre-built data rows (for the longest possible
-        # month) plus a TOTAL row at the end. Rows beyond
-        # len(activity_records) (e.g. day 29-31 in a shorter month) are
-        # simply left blank, and the TOTAL row is always the table's last row.
+        # month) plus a TOTAL row. Rows beyond the template's own capacity
+        # (data_row_count) are left blank instead of crashing, and the TOTAL
+        # row is located via total_row_is_last so it never lands on a
+        # trailing footer/signature row.
         category_columns = [column.column_index for column in template.categories]
         first_data_row_index = template.header_row_count
+        data_row_count = max(template.data_row_count, 0)
+        fillable = min(len(activity_records), data_row_count) if data_row_count else len(activity_records)
 
-        for offset, record in enumerate(activity_records):
+        if fillable < len(activity_records):
+            log.warning(
+                "Template hanya memuat %s baris data, melebihi %s hari bulan ini; "
+                "baris setelah hari ke-%s dibiarkan kosong.",
+                data_row_count,
+                len(activity_records),
+                fillable,
+            )
+
+        for offset in range(fillable):
+            record = activity_records[offset]
             row = activity_table.rows[first_data_row_index + offset]
+
+            # Day number goes into the template's date column, so imported
+            # templates with a blank date column still render the calendar.
+            self._set_cell_text(row.cells[template.date_column_index], str(record.day))
 
             status = self._status_label(record)
             if status:
                 # Merge all category cells so the status spans the row.
-                merged_cell = row.cells[category_columns[0]]
-                for column_index in category_columns[1:]:
-                    merged_cell = merged_cell.merge(row.cells[column_index])
-                self._set_cell_text(merged_cell, status)
+                # Only possible when the columns are contiguous (the built-in
+                # template is); otherwise write into the first cell only.
+                if self._is_contiguous(category_columns):
+                    merged_cell = row.cells[category_columns[0]]
+                    for column_index in category_columns[1:]:
+                        merged_cell = merged_cell.merge(row.cells[column_index])
+                    self._set_cell_text(merged_cell, status)
+                else:
+                    self._set_cell_text(row.cells[category_columns[0]], status)
             else:
                 for column in template.categories:
                     value = record.counts.get(column.key, 0)
@@ -164,13 +189,29 @@ class DocumentGenerator:
                     self._set_cell_text(row.cells[column.column_index], text)
 
         totals = self.summary_calculator.calculate(activity_records, template.category_keys())
-        total_row = activity_table.rows[-1]
+        total_row = self._find_total_row(activity_table, template)
         for column in template.categories:
             self._set_cell_text(total_row.cells[column.column_index], str(totals[column.key]))
 
         # Normalize every cell (TGL column, data, status labels, TOTAL row,
         # headers) to centered alignment, horizontally and vertically.
         self._center_all_cells(activity_table)
+
+    @staticmethod
+    def _is_contiguous(column_indices: list[int]) -> bool:
+        if not column_indices:
+            return False
+        return column_indices[-1] - column_indices[0] == len(column_indices) - 1
+
+    @staticmethod
+    def _find_total_row(activity_table: Table, template: TemplateDefinition) -> Table:
+        """Locate the TOTAL row. When total_row_is_last is False the row sits
+        right after the data region (e.g. a footer follows it)."""
+        if not template.total_row_is_last:
+            total_index = template.header_row_count + template.data_row_count
+            if 0 <= total_index < len(activity_table.rows):
+                return activity_table.rows[total_index]
+        return activity_table.rows[-1]
 
     @staticmethod
     def _status_label(record: ActivityRecord) -> str:

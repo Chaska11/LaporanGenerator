@@ -11,7 +11,7 @@ from models.input_data import InputData
 from models.leave import Leave
 from services.document_generator import DocumentGenerator
 from services.summary_calculator import SummaryCalculator
-from services.template_registry import BUILTIN_TEMPLATE
+from services.template_registry import BUILTIN_TEMPLATE, build_imported_definition, detect_template
 
 
 def _data(output_folder: str) -> InputData:
@@ -174,6 +174,100 @@ def test_replace_unknown_placeholder_is_ignored():
 def test_generate_docx_empty_records(tmp_path):
     output = DocumentGenerator().generate_docx(_data(str(tmp_path)), [])
     assert output.exists()
+
+
+def _build_short_imported_template(path: Path) -> None:
+    """30 data rows, non-contiguous category columns (1, 3, 5), a TOTAL row,
+    and a trailing footer row (so the TOTAL row is NOT the last row)."""
+    document = Document()
+    activity = document.add_table(rows=34, cols=6)
+
+    activity.cell(0, 1).text = "JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK"
+    headers = ["TGL", "RESEP INDIVIDUAL", "KOLOM 2", "UDD", "KOLOM 4", "MONITORING SUHU DAN KELEMBAPAN"]
+    for column_index, header in enumerate(headers):
+        activity.cell(1, column_index).text = header
+
+    for day in range(1, 31):
+        activity.cell(1 + day, 0).text = str(day)
+        for column_index in range(1, 6):
+            activity.cell(1 + day, column_index).text = "0"
+
+    activity.cell(32, 0).text = "TOTAL"
+    activity.cell(33, 0).text = "SIGNATURE"
+
+    document.save(str(path))
+
+
+def _build_blank_date_template(path: Path) -> None:
+    """Date column left blank (no pre-filled day numbers); 31 data rows."""
+    document = Document()
+    activity = document.add_table(rows=34, cols=3)
+    for column_index, header in enumerate(["TGL", "RESEP INDIVIDUAL", "UDD"]):
+        activity.cell(1, column_index).text = header
+    for row_index in range(2, 33):
+        activity.cell(row_index, 1).text = "0"
+        activity.cell(row_index, 2).text = "0"
+    activity.cell(33, 0).text = "TOTAL"
+    document.save(str(path))
+
+
+def _import_definition(path: Path, selected: list[tuple[int, str | None]]):
+    detection = detect_template(path)
+    return build_imported_definition(path, "Imported", detection, selected)
+
+
+def test_generate_docx_with_short_imported_template(tmp_path):
+    """A template with fewer data rows than the month must not crash, must fill
+    up to its capacity, put totals on the real TOTAL row (not the footer), and
+    render blocked rows even with non-contiguous category columns."""
+    template_path = tmp_path / "short.docx"
+    _build_short_imported_template(template_path)
+    template = _import_definition(
+        template_path,
+        [(1, "resep_individual"), (3, "unit_dose_dispensing"), (5, "monitoring_suhu_kelembaban")],
+    )
+    assert template.data_row_count == 30
+    assert template.total_row_is_last is False
+
+    records = _records()  # 31 days; day 17 holiday, day 20 leave
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), records, template=template)
+    table = Document(output).tables[template.table_index]
+
+    # Days 1..30 filled (day number written to the date column).
+    assert table.rows[2].cells[0].text == "1"
+    assert table.rows[2 + 29].cells[0].text == "30"
+    # Day 31 is beyond the template's capacity -> left blank, no crash.
+    assert table.rows[32].cells[0].text == "TOTAL"
+    # Footer row untouched.
+    assert table.rows[33].cells[0].text == "SIGNATURE"
+
+    # Blocked row (day 17) rendered without crashing on non-contiguous columns.
+    assert any("LIBUR" in cell.text for cell in table.rows[2 + 16].cells)
+
+    # Totals land on the TOTAL row (index 32), matching the calculator.
+    expected_totals = SummaryCalculator().calculate(records, template.category_keys())
+    total_row = table.rows[32]
+    for column in template.categories:
+        assert total_row.cells[column.column_index].text == str(expected_totals[column.key])
+
+
+def test_generate_docx_with_blank_date_column_imported_template(tmp_path):
+    """Day numbers are written into the template's date column when it ships
+    blank."""
+    template_path = tmp_path / "blank_date.docx"
+    _build_blank_date_template(template_path)
+    template = _import_definition(
+        template_path,
+        [(1, "resep_individual"), (2, "unit_dose_dispensing")],
+    )
+
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records(), template=template)
+    table = Document(output).tables[template.table_index]
+
+    assert table.rows[2].cells[0].text == "1"
+    assert table.rows[2 + 16].cells[0].text == "17"
+    assert table.rows[2 + 30].cells[0].text == "31"
+    assert table.rows[33].cells[0].text == "TOTAL"
 
 
 # PDF conversion drives Microsoft Word/LibreOffice, which is slow and

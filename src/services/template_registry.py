@@ -317,21 +317,25 @@ def detect_template(docx_path: Path) -> DetectionResult:
     table = document.tables[table_index]
     total_columns = len(table.columns)
 
-    # Date column: the column whose non-empty cells are mostly plain digits
-    # (the pre-filled day numbers 1..31).
+    # Date column: the column holding sequential day numbers (1..31). A
+    # category column pre-filled with "0" placeholders also contains digits,
+    # so a single distinct value (e.g. only "0") disqualifies it; among
+    # qualifying columns prefer the most day-like one, leftmost on ties.
     date_column_index = 0
-    best_numeric_count = -1
+    best_score = (-1, -1)
     for column_index in range(total_columns):
         numeric = 0
-        non_empty = 0
+        distinct_values: set[str] = set()
         for row in table.rows:
             text = _cell_text(row.cells[column_index])
-            if text:
-                non_empty += 1
-                if text.isdigit():
-                    numeric += 1
-        if non_empty and numeric > best_numeric_count:
-            best_numeric_count = numeric
+            if text.isdigit():
+                numeric += 1
+                distinct_values.add(text)
+        if numeric == 0 or len(distinct_values) < 2:
+            continue
+        score = (numeric, -column_index)
+        if score > best_score:
+            best_score = score
             date_column_index = column_index
 
     # Header region ends at the first data row (date column holds a digit).

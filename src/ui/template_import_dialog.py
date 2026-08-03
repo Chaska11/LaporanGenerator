@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -49,8 +50,8 @@ class TemplateImportDialog(QDialog):
 
         self.file_edit = QLineEdit()
         self.file_edit.setReadOnly(True)
-        self.browse_button = QDialogButtonBox(QDialogButtonBox.Open)
-        self.browse_button.openClicked.connect(self._browse)
+        self.browse_button = QPushButton("Cari File…")
+        self.browse_button.clicked.connect(self._browse)
 
         file_row = QFormLayout()
         file_row.addRow(self.file_edit, self.browse_button)
