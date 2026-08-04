@@ -8,4 +8,5 @@ data/
 *.db
 build/
 dist/
+windows_build/
 *.icns
