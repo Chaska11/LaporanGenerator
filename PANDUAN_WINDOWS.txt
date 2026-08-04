@@ -17,6 +17,14 @@ Install di komputer yang dipakai untuk membangun aplikasi:
     Hanya dibutuhkan untuk fitur Generate PDF.
     Pembuatan DOCX tetap berfungsi tanpa ini.
 
+    Cara install:
+    - Unduh dari situs resmi:
+      https://www.libreoffice.org/download/download-libreoffice/
+      (pilih Windows, file installer .msi ukuran sekitar 350 MB)
+    - Jalankan installer dengan pengaturan default.
+      LibreOffice otomatis terpasang di C:\Program Files\LibreOffice\
+    - Gunakan hanya situs resmi libreoffice.org, bukan sumber lain.
+
 
 2. EKSTRAK ARSIP
 ----------------
@@ -86,6 +94,9 @@ Catatan:
    - Komputer tujuan TIDAK perlu install Python.
      Semua dependency sudah terbungkus dalam folder.
    - Fitur Generate PDF di komputer tujuan juga memerlukan LibreOffice.
+     Unduh dari https://www.libreoffice.org/download/download-libreoffice/
+     dan install dengan default. Tanpa LibreOffice, aplikasi tetap bisa
+     membuat DOCX, hanya Generate PDF yang tidak berfungsi.
 
 
 TROUBLESHOOTING
@@ -103,4 +114,6 @@ TROUBLESHOOTING
       bukan hanya .exe.
 
 4. Generate PDF gagal
-   -> Install LibreOffice dan jalankan ulang aplikasi.
+   -> Install LibreOffice dari situs resmi:
+      https://www.libreoffice.org/download/download-libreoffice/
+      lalu jalankan ulang aplikasi.
