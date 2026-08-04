@@ -124,6 +124,25 @@ Hasil build berada di `dist/LaporanGenerator.app`. Skrip juga membuat ikon `.icn
 
 ---
 
+## Membangun Aplikasi Windows (.exe)
+
+> PyInstaller tidak dapat cross-compile: build untuk Windows **harus dijalankan di komputer Windows**.
+
+1. Salin folder project ke komputer Windows (buang `.venv`, `dist`, `build`, dan file `*.db`).
+2. Install **Python 3.12** (centang "Add Python to PATH" saat instalasi).
+3. (Opsional, untuk fitur PDF) Install **LibreOffice**.
+4. Buka Command Prompt di folder project, lalu jalankan:
+
+```bat
+build_app.bat
+```
+
+Script otomatis membuat virtual environment, memasang dependensi, dan menjalankan PyInstaller.
+
+Hasil build berada di `dist\LaporanGenerator\LaporanGenerator.exe`. Bagikan **seluruh folder** `dist\LaporanGenerator` (zip) ke komputer tujuan — folder tersebut sudah berisi semua dependency, tanpa perlu install Python di sana.
+
+---
+
 ## Panduan Penggunaan
 
 ### 1. Siapkan Data Master (halaman Settings)

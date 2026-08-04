@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -97,6 +98,8 @@ class DocumentGenerator:
         candidates = ["soffice"]
         if sys.platform == "darwin":
             candidates.append("/Applications/LibreOffice.app/Contents/MacOS/soffice")
+        elif os.name == "nt":
+            candidates.append(r"C:\Program Files\LibreOffice\program\soffice.exe")
 
         for command in candidates:
             try:
