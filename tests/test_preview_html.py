@@ -63,7 +63,7 @@ def test_contains_full_table_header():
 
 def test_blocked_row_shows_status():
     html = build_preview_html(_state(), _records())
-    assert "LIBUR" in html
+    assert "Hari Raya" in html
     assert "17" in html
 
 

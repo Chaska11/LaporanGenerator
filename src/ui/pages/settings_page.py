@@ -206,6 +206,7 @@ class SettingsPage(QWidget):
         self.add_holiday_button = QPushButton("Tambah")
         self.pick_holiday_dates_button = QPushButton("Pilih Tanggal")
         self.remove_holiday_button = QPushButton("Hapus Terpilih")
+        self.reset_holidays_button = QPushButton("Reset")
 
         input_row = QHBoxLayout()
         input_row.addWidget(QLabel("Dari"))
@@ -219,7 +220,12 @@ class SettingsPage(QWidget):
 
         self.holiday_table = self._create_entry_table()
         layout.addWidget(self.holiday_table)
-        layout.addWidget(self.remove_holiday_button)
+
+        holiday_buttons_row = QHBoxLayout()
+        holiday_buttons_row.addWidget(self.remove_holiday_button)
+        holiday_buttons_row.addStretch()
+        holiday_buttons_row.addWidget(self.reset_holidays_button)
+        layout.addLayout(holiday_buttons_row)
 
         return group_box
 
@@ -242,6 +248,7 @@ class SettingsPage(QWidget):
         self.add_leave_button = QPushButton("Tambah")
         self.pick_leave_dates_button = QPushButton("Pilih Tanggal")
         self.remove_leave_button = QPushButton("Hapus Terpilih")
+        self.reset_leaves_button = QPushButton("Reset")
 
         input_row = QHBoxLayout()
         input_row.addWidget(QLabel("Dari"))
@@ -255,7 +262,12 @@ class SettingsPage(QWidget):
 
         self.leave_table = self._create_entry_table()
         layout.addWidget(self.leave_table)
-        layout.addWidget(self.remove_leave_button)
+
+        leave_buttons_row = QHBoxLayout()
+        leave_buttons_row.addWidget(self.remove_leave_button)
+        leave_buttons_row.addStretch()
+        leave_buttons_row.addWidget(self.reset_leaves_button)
+        layout.addLayout(leave_buttons_row)
 
         return group_box
 
@@ -324,9 +336,11 @@ class SettingsPage(QWidget):
         self.add_holiday_button.clicked.connect(self._add_holiday)
         self.pick_holiday_dates_button.clicked.connect(self._pick_holiday_dates)
         self.remove_holiday_button.clicked.connect(lambda: self._remove_selected_row(self.holiday_table))
+        self.reset_holidays_button.clicked.connect(self._reset_holidays)
         self.add_leave_button.clicked.connect(self._add_leave)
         self.pick_leave_dates_button.clicked.connect(self._pick_leave_dates)
         self.remove_leave_button.clicked.connect(lambda: self._remove_selected_row(self.leave_table))
+        self.reset_leaves_button.clicked.connect(self._reset_leaves)
         self.save_settings_button.clicked.connect(self._on_save_settings)
 
     def _load_data(self) -> None:
@@ -494,6 +508,27 @@ class SettingsPage(QWidget):
         )
         self.leave_type_edit.clear()
         self._mark_dirty()
+
+    def _reset_holidays(self) -> None:
+        self._reset_entries(self.holiday_table, "Hari Libur")
+
+    def _reset_leaves(self) -> None:
+        self._reset_entries(self.leave_table, "Cuti")
+
+    def _reset_entries(self, table: QTableWidget, section_name: str) -> None:
+        if table.rowCount() == 0:
+            return
+
+        answer = QMessageBox.question(
+            self,
+            "Reset",
+            f"Hapus semua data {section_name}? Perubahan hanya berlaku setelah ditekan Simpan Pengaturan.",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if answer == QMessageBox.Yes:
+            table.setRowCount(0)
+            self._mark_dirty()
 
     def _add_entry_range(
         self,

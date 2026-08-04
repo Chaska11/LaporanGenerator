@@ -217,9 +217,9 @@ class DocumentGenerator:
     def _status_label(record: ActivityRecord) -> str:
         """Official status string for a blocked (holiday/leave) row, or ""."""
         if record.leave_type:
-            return "CUTI BERSAMA"
+            return record.leave_type
         if record.holiday_name:
-            return "LIBUR"
+            return record.holiday_name
         return ""
 
     @staticmethod

@@ -1,9 +1,10 @@
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
     QMessageBox,
+    QStyle,
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
@@ -32,6 +33,9 @@ WEEKEND_BACKGROUND_COLOR = QColor("#D8E1EF")
 BLOCKED_BACKGROUND_COLOR = QColor("#3D5A80")  # soft dark blue
 BLOCKED_TEXT_COLOR = QColor("#FFFFFF")
 TOTAL_BACKGROUND_COLOR = QColor("#D9D9D9")  # medium gray, distinct from data rows
+SELECTED_BACKGROUND_COLOR = QColor("#FFFFFF")
+SELECTED_BORDER_COLOR = QColor("#000000")
+SELECTED_TEXT_COLOR = QColor("#000000")
 
 
 class ArrowKeyNavigationDelegate(QStyledItemDelegate):
@@ -61,6 +65,22 @@ class ArrowKeyNavigationDelegate(QStyledItemDelegate):
             return True
 
         return super().eventFilter(editor, event)
+
+    def paint(self, painter, option, index) -> None:
+        # The QSS ::item:selected styling is overridden by the explicit
+        # per-cell backgrounds set in load_records, so the selected cell is
+        # painted here: a white fill + black border marks the active cell on
+        # every row type (white, gray, soft-blue weekend, navy blocked).
+        if option.state & QStyle.State_Selected:
+            painter.save()
+            painter.fillRect(option.rect.adjusted(1, 1, -1, -1), SELECTED_BACKGROUND_COLOR)
+            painter.setPen(QPen(SELECTED_BORDER_COLOR, 2))
+            painter.drawRect(option.rect.adjusted(1, 1, -1, -1))
+            painter.setPen(SELECTED_TEXT_COLOR)
+            painter.drawText(option.rect, Qt.AlignCenter, index.data(Qt.DisplayRole) or "")
+            painter.restore()
+        else:
+            super().paint(painter, option, index)
 
 
 class ActivityPage(QWidget):
@@ -134,7 +154,9 @@ class ActivityPage(QWidget):
         self.table.setHorizontalHeaderLabels(headers)
         for column_index, column in enumerate(categories, start=FIRST_CATEGORY_COLUMN):
             self.table.horizontalHeaderItem(column_index).setToolTip(CATEGORY_CATALOG[column.key].tooltip)
-            self.table.horizontalHeader().setSectionResizeMode(column_index, QHeaderView.Stretch)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        header.setStretchLastSection(True)
 
     def _render_total_row(self) -> None:
         # Mirrors DocumentGenerator's TOTAL row so the user sees, live,

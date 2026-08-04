@@ -97,14 +97,18 @@ class InputPage(QWidget):
 
         self.month_combo = QComboBox()
         self.month_combo.addItems(MONTHS)
+        self.month_combo.setCurrentIndex(datetime.date.today().month - 1)
+        self.month_combo.setMinimumWidth(180)
 
         self.year_spinbox = QSpinBox()
         self.year_spinbox.setMinimum(2000)
         self.year_spinbox.setMaximum(2100)
         self.year_spinbox.setValue(datetime.date.today().year)
+        self.year_spinbox.setMinimumWidth(180)
 
         self.quarter_edit = QLineEdit()
         self.quarter_edit.setReadOnly(True)
+        self.quarter_edit.setMinimumWidth(180)
 
         form_layout.addRow(QLabel("Bulan"), self.month_combo)
         form_layout.addRow(QLabel("Tahun"), self.year_spinbox)
@@ -121,6 +125,7 @@ class InputPage(QWidget):
 
         self.template_combo = QComboBox()
         self.template_combo.setToolTip("Format tabel kegiatan dan kop surat yang dipakai laporan")
+        self.template_combo.setMinimumWidth(350)
 
         form_layout.addRow(QLabel("Template"), self.template_combo)
 
@@ -136,10 +141,12 @@ class InputPage(QWidget):
         self.document_number_edit = QLineEdit()
         self.document_number_edit.setReadOnly(True)
         self.document_number_edit.setPlaceholderText("Akan diisi setelah upload ke SRIKANDI")
+        self.document_number_edit.setMinimumWidth(350)
 
         self.signing_date_edit = QLineEdit()
         self.signing_date_edit.setPlaceholderText("Contoh: 31 Juli 2026")
         self.signing_date_edit.setToolTip("Tanggal penandatanganan surat keterangan")
+        self.signing_date_edit.setMinimumWidth(350)
 
         form_layout.addRow(QLabel("Nomor Surat"), self.document_number_edit)
         form_layout.addRow(QLabel("Tanggal TTD"), self.signing_date_edit)
@@ -155,13 +162,19 @@ class InputPage(QWidget):
 
         self.signer_combo = QComboBox()
         self.signer_combo.setToolTip("Pejabat yang menandatangani surat keterangan")
+        self.signer_combo.setMinimumWidth(350)
 
         self.signer_position_edit = QLineEdit()
         self.signer_position_edit.setReadOnly(True)
+        self.signer_position_edit.setMinimumWidth(350)
+
         self.signer_rank_edit = QLineEdit()
         self.signer_rank_edit.setReadOnly(True)
+        self.signer_rank_edit.setMinimumWidth(350)
+
         self.signer_nip_edit = QLineEdit()
         self.signer_nip_edit.setReadOnly(True)
+        self.signer_nip_edit.setMinimumWidth(350)
 
         form_layout.addRow(QLabel("Nama"), self.signer_combo)
         form_layout.addRow(QLabel("Jabatan"), self.signer_position_edit)
@@ -179,15 +192,23 @@ class InputPage(QWidget):
 
         self.employee_combo = QComboBox()
         self.employee_combo.setToolTip("Pegawai yang aktivitasnya direkap dalam laporan")
+        self.employee_combo.setMinimumWidth(350)
 
         self.employee_nip_edit = QLineEdit()
         self.employee_nip_edit.setReadOnly(True)
+        self.employee_nip_edit.setMinimumWidth(350)
+
         self.employee_rank_edit = QLineEdit()
         self.employee_rank_edit.setReadOnly(True)
+        self.employee_rank_edit.setMinimumWidth(350)
+
         self.employee_group_edit = QLineEdit()
         self.employee_group_edit.setReadOnly(True)
+        self.employee_group_edit.setMinimumWidth(350)
+
         self.employee_position_edit = QLineEdit()
         self.employee_position_edit.setReadOnly(True)
+        self.employee_position_edit.setMinimumWidth(350)
 
         form_layout.addRow(QLabel("Nama"), self.employee_combo)
         form_layout.addRow(QLabel("NIP"), self.employee_nip_edit)
@@ -207,6 +228,7 @@ class InputPage(QWidget):
         self.output_folder_edit = QLineEdit()
         self.output_folder_edit.setReadOnly(True)
         self.output_folder_edit.setPlaceholderText("Belum diatur")
+        self.output_folder_edit.setMinimumWidth(350)
 
         form_layout.addRow(QLabel("Folder Default"), self.output_folder_edit)
 
@@ -273,8 +295,6 @@ class InputPage(QWidget):
             self.master_data_hint.setText("")
 
     def _on_show_preview(self) -> None:
-        # Activity rebuild happens in MainWindow._show_page for the Preview
-        # page; calling it here too would rebuild twice in a row.
         self.show_preview_requested.emit()
 
     def _refresh_template_combo(self) -> None:
@@ -288,8 +308,6 @@ class InputPage(QWidget):
         self.template_combo.blockSignals(False)
 
     def sync_template_selection(self) -> None:
-        """Align this page's combo with the globally active template (called
-        after a change on another page or after an import)."""
         template = self.template_registry.get_active()
         self.report_state.template = template
         self._refresh_template_combo()
@@ -378,9 +396,6 @@ class InputPage(QWidget):
         self.activity_generated.emit(records, self.report_state.template)
 
     def _restore_entered_counts(self, records: list) -> None:
-        # Rebuilding the calendar (e.g. after adding a new holiday in
-        # Settings) must not wipe numbers the user already typed in for
-        # the same date.
         previous_by_date = {record.date: record for record in self.report_state.activity_records}
 
         for record in records:

@@ -126,11 +126,11 @@ def test_generate_docx_renders_holiday_and_leave_status(tmp_path):
     output = DocumentGenerator().generate_docx(_data(str(tmp_path)), _records())
     table = Document(output).tables[0]
 
-    # Day 17 is flagged as a holiday -> "LIBUR", day 20 as leave -> "CUTI BERSAMA".
+    # Day 17 is flagged as a holiday -> "Hari Raya", day 20 as leave -> "Cuti".
     holiday_row = table.rows[2 + 16]
-    assert any("LIBUR" in cell.text for cell in holiday_row.cells)
+    assert any("Hari Raya" in cell.text for cell in holiday_row.cells)
     leave_row = table.rows[2 + 19]
-    assert any("CUTI BERSAMA" in cell.text for cell in leave_row.cells)
+    assert any("Cuti" in cell.text for cell in leave_row.cells)
 
 
 def test_generate_docx_hides_zero_values(tmp_path):
@@ -242,7 +242,7 @@ def test_generate_docx_with_short_imported_template(tmp_path):
     assert table.rows[33].cells[0].text == "SIGNATURE"
 
     # Blocked row (day 17) rendered without crashing on non-contiguous columns.
-    assert any("LIBUR" in cell.text for cell in table.rows[2 + 16].cells)
+    assert any("Hari Raya" in cell.text for cell in table.rows[2 + 16].cells)
 
     # Totals land on the TOTAL row (index 32), matching the calculator.
     expected_totals = SummaryCalculator().calculate(records, template.category_keys())

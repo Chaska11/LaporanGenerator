@@ -43,7 +43,7 @@ BLOCKED_COLOR = "#3D5A80"
 TOTAL_COLOR = "#D9D9D9"
 
 EMPTY_PREVIEW_HTML = (
-    "<html><body style=\"font-family:'Times New Roman'; font-size:12pt;\">"
+    "<html><body style=\"font-family:'Times New Roman'; font-size:12pt; background-color:#FFFFFF; color:#111827;\">"
     '<p style="text-align:center; color:#888888; margin-top:140px;">'
     "Preview dokumen akan tersedia setelah proses generate.</p>"
     "</body></html>"
@@ -56,30 +56,30 @@ def _esc(value: object) -> str:
 
 def _identity_table(rows: list[tuple[str, object]]) -> str:
     body = "\n".join(
-        f'<tr><td style="width:170px;">{_esc(label)}</td><td style="width:18px;">:</td><td>{_esc(value)}</td></tr>'
+        f'<tr><td style="width:170px; color:#111827;">{_esc(label)}</td><td style="width:18px; color:#111827;">:</td><td style="color:#111827;">{_esc(value)}</td></tr>'
         for label, value in rows
     )
-    return f'<table cellspacing="0" cellpadding="1"><tbody>{body}</tbody></table>'
+    return f'<table cellspacing="0" cellpadding="1" style="color:#111827;"><tbody>{body}</tbody></table>'
 
 
 def _table_rows_html(records: list[ActivityRecord], template: TemplateDefinition) -> str:
     category_count = len(template.categories)
     rows: list[str] = []
     for record in records:
-        day_cell = f'<td style="text-align:center; width:6%;">{record.day}</td>'
+        day_cell = f'<td style="text-align:center; width:6%; color:#111827; border:1px solid #333333;">{record.day}</td>'
         status = DocumentGenerator._status_label(record)
         if status:
             rows.append(
                 f'<tr>{day_cell}'
                 f'<td colspan="{category_count}" style="text-align:center; '
-                f'background-color:{BLOCKED_COLOR}; color:#FFFFFF; font-weight:bold;">'
+                f'background-color:{BLOCKED_COLOR}; color:#FFFFFF; font-weight:bold; border:1px solid #333333;">'
                 f"{_esc(status)}</td></tr>"
             )
         else:
             cells = [day_cell]
             for column in template.categories:
                 value = record.counts.get(column.key, 0)
-                cells.append(f'<td style="text-align:center;">{_esc(value)}</td>')
+                cells.append(f'<td style="text-align:center; color:#111827; border:1px solid #333333;">{_esc(value)}</td>')
             rows.append("<tr>" + "".join(cells) + "</tr>")
     return "\n".join(rows)
 
@@ -87,11 +87,11 @@ def _table_rows_html(records: list[ActivityRecord], template: TemplateDefinition
 def _totals_row_html(records: list[ActivityRecord], template: TemplateDefinition) -> str:
     totals = SummaryCalculator().calculate(records, template.category_keys())
     cells = [
-        f'<td style="font-weight:bold; width:6%; background-color:{TOTAL_COLOR};">TOTAL</td>'
+        f'<td style="font-weight:bold; width:6%; background-color:{TOTAL_COLOR}; color:#000000; border:1px solid #333333; text-align:center;">TOTAL</td>'
     ]
     for column in template.categories:
         cells.append(
-            f'<td style="text-align:center; font-weight:bold; background-color:{TOTAL_COLOR};">'
+            f'<td style="text-align:center; font-weight:bold; background-color:{TOTAL_COLOR}; color:#000000; border:1px solid #333333;">'
             f"{totals[column.key]}</td>"
         )
     return "<tr>" + "".join(cells) + "</tr>"
@@ -109,13 +109,13 @@ def build_preview_html(
     esc = _esc
 
     kop = "<br/>".join(
-        f'<div style="text-align:center; font-size:14pt; font-weight:bold;">{esc(line)}</div>' for line in template.kop
+        f'<div style="text-align:center; font-size:14pt; font-weight:bold; color:#111827;">{esc(line)}</div>' for line in template.kop
     )
     kop_sub = "<br/>".join(
-        f'<div style="text-align:center; font-size:9.5pt;">{esc(line)}</div>' for line in template.kop_sub
+        f'<div style="text-align:center; font-size:9.5pt; color:#111827;">{esc(line)}</div>' for line in template.kop_sub
     )
 
-    nomor = data["document_number"] or '<span style="color:#999999;">${nomor_naskah}</span>'
+    nomor = data["document_number"] or '<span style="color:#777777;">${nomor_naskah}</span>'
 
     signer_rows = _identity_table(
         [("Nama", data["signer_name"]), ("Jabatan", data["signer_position"])]
@@ -129,39 +129,65 @@ def build_preview_html(
         ]
     )
 
-    group_row = "<tr>" + "".join(
-        f'<th colspan="{span}">{esc(header)}</th>' for header, span in template.group_headers
-    ) + "</tr>"
+    # Memperbaiki pergeseran header dengan menerapkan rowspan="2" untuk header ber-span 1 (seperti TGL)
+    group_cells = []
+    for header, span in template.group_headers:
+        if span == 1:
+            group_cells.append(
+                f'<th rowspan="2" style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; vertical-align:middle; text-align:center;">{esc(header)}</th>'
+            )
+        else:
+            group_cells.append(
+                f'<th colspan="{span}" style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; text-align:center;">{esc(header)}</th>'
+            )
+    group_row = "<tr>" + "".join(group_cells) + "</tr>"
+
     column_row = "<tr>" + "".join(
-        f"<th>{esc(CATEGORY_CATALOG[column.key].header)}</th>" for column in template.categories
+        f'<th style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; text-align:center;">{esc(CATEGORY_CATALOG[column.key].header)}</th>' for column in template.categories
     ) + "</tr>"
 
     table_html = (
         f'<table border="1" cellspacing="0" cellpadding="4" width="100%" '
-        f'style="font-size:9.5pt; border-collapse:collapse;">'
+        f'style="font-size:9.5pt; border-collapse:collapse; color:#111827; border:1px solid #333333;">'
         f"{group_row}\n{column_row}\n{_table_rows_html(records, template)}\n{_totals_row_html(records, template)}"
         f"</table>"
     )
 
-    return f"""<html><body style="font-family:'{template.font_family}'; font-size:12pt; margin-top:24px; margin-bottom:24px; margin-left:32px; margin-right:32px;">
+    return f"""<html>
+<head>
+<style>
+    body {{
+        background-color: #FFFFFF;
+        color: #111827;
+        font-family: '{template.font_family}', serif;
+        font-size: 11pt;
+        margin: 0;
+        padding: 32px;
+    }}
+    p, div, td, th, span {{
+        color: #111827;
+    }}
+</style>
+</head>
+<body>
 {kop}
 {kop_sub}
 <div style="border-bottom-width:2px; border-bottom-style:solid; border-bottom-color:#000000; margin-top:6px; margin-bottom:14px;"></div>
-<div style="text-align:center; font-size:13pt; font-weight:bold; margin-bottom:2px;">SURAT KETERANGAN</div>
-<div style="text-align:center; margin-bottom:14px;">NOMOR. {nomor}</div>
-<p>Yang bertanda tangan di bawah ini:</p>
+<div style="text-align:center; font-size:13pt; font-weight:bold; margin-bottom:2px; color:#111827;">SURAT KETERANGAN</div>
+<div style="text-align:center; margin-bottom:14px; color:#111827;">NOMOR. {nomor}</div>
+<p style="color:#111827;">Yang bertanda tangan di bawah ini:</p>
 {signer_rows}
-<p style="margin-top:8px;">Dengan ini menerangkan bahwa:</p>
+<p style="margin-top:8px; color:#111827;">Dengan ini menerangkan bahwa:</p>
 {employee_rows}
-<p style="text-align:justify; margin-top:12px;">Telah melakukan kegiatan penyiapan pelayanan farmasi klinik dan pengelolaan perbekalan farmasi yang dilaksanakan di Instalasi Farmasi RSUD dr. Adhyatma, MPH Provinsi Jawa Tengah periode {esc(data["month"])} {esc(data["year"])} dengan rekapan data sebagai berikut:</p>
+<p style="text-align:justify; margin-top:12px; color:#111827;">Telah melakukan kegiatan penyiapan pelayanan farmasi klinik dan pengelolaan perbekalan farmasi yang dilaksanakan di Instalasi Farmasi RSUD dr. Adhyatma, MPH Provinsi Jawa Tengah periode {esc(data["month"])} {esc(data["year"])} dengan rekapan data sebagai berikut:</p>
 {table_html}
-<p style="text-align:justify; margin-top:12px;">Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagai data dukung SKP Triwulan {esc(QUARTER_ROMAN[data["quarter"]])} tahun {esc(data["year"])}.</p>
-<div style="text-align:right; margin-top:18px;">
-<div>Semarang, {esc(data["signing_date"])}</div>
-<div style="margin-top:26px;">{esc(data["signer_position"])} RSUD dr. Adhyatma, MPH</div>
-<div style="margin-top:76px;">{esc(data["signer_name"])}</div>
-<div>{esc(data["signer_rank"])}</div>
-<div>NIP. {esc(data["signer_nip"])}</div>
+<p style="text-align:justify; margin-top:12px; color:#111827;">Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagai data dukung SKP Triwulan {esc(QUARTER_ROMAN[data["quarter"]])} tahun {esc(data["year"])}.</p>
+<div style="text-align:right; margin-top:18px; color:#111827;">
+<div style="color:#111827;">Semarang, {esc(data["signing_date"])}</div>
+<div style="margin-top:26px; color:#111827;">{esc(data["signer_position"])} RSUD dr. Adhyatma, MPH</div>
+<div style="margin-top:76px; color:#111827;">{esc(data["signer_name"])}</div>
+<div style="color:#111827;">{esc(data["signer_rank"])}</div>
+<div style="color:#111827;">NIP. {esc(data["signer_nip"])}</div>
 </div>
 </body></html>"""
 
@@ -218,6 +244,7 @@ class PreviewPage(QWidget):
         self._failure_message: str = ""
         self._failure_detail: str = ""
         self._progress_dialog: QProgressDialog | None = None
+        self._showing_pdf = False
 
         layout = QVBoxLayout(self)
 
@@ -278,6 +305,9 @@ class PreviewPage(QWidget):
     def _create_content_preview_widget(self) -> QWidget:
         self.preview_browser = QTextBrowser()
         self.preview_browser.setOpenExternalLinks(False)
+        self.preview_browser.setStyleSheet(
+            "QTextBrowser { background-color: #FFFFFF; color: #111827; border: 1px solid #D0D5DD; border-radius: 6px; }"
+        )
         self.preview_browser.setHtml(EMPTY_PREVIEW_HTML)
         return self.preview_browser
 
@@ -433,9 +463,6 @@ class PreviewPage(QWidget):
     def _finalize_docx(self, result: Path) -> None:
         self._last_generated = result
         self.open_button.setEnabled(True)
-        # Native in-memory preview only — never invoke Microsoft Word in the
-        # background (macOS treats that as automation and prompts for
-        # permission).
         self._show_content_preview()
         self.status_label.setText(f"DOCX tersimpan:\n{result}")
         QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
@@ -452,25 +479,26 @@ class PreviewPage(QWidget):
             self.open_button.setEnabled(False)
             return
 
-        # Native OS launcher; no AppleScript / cross-app automation.
         open_file_natively(self._last_generated)
 
     def _show_pdf_preview(self, pdf_path: Path) -> None:
         self._pdf_document = QPdfDocument(self)
         self._pdf_document.statusChanged.connect(self._on_pdf_status_changed)
         self.pdf_view.setDocument(self._pdf_document)
-        # QPdfDocument.load is asynchronous; the view stays blank until the
-        # statusChanged(Ready) handler flips the page over.
         self._pdf_document.load(str(pdf_path))
+        self._showing_pdf = True
         self.preview_stack.setCurrentWidget(self.pdf_view)
 
     def _on_pdf_status_changed(self, status: QPdfDocument.Status) -> None:
         if status == QPdfDocument.Status.Ready:
+            self._showing_pdf = True
             self.preview_stack.setCurrentWidget(self.pdf_view)
         elif status == QPdfDocument.Status.Error:
+            self._showing_pdf = False
             self._show_content_preview()
 
     def _show_content_preview(self) -> None:
+        self._showing_pdf = False
         self._build_content_preview()
         self.preview_stack.setCurrentWidget(self.preview_browser)
 
@@ -486,7 +514,7 @@ class PreviewPage(QWidget):
     def refresh_preview(self) -> None:
         """Show the HTML content preview when navigating to this page, unless a
         real generated PDF is already on screen or still loading."""
-        if self.preview_stack.currentWidget() is self.pdf_view:
+        if self._showing_pdf:
             return
         self._build_content_preview()
         self.preview_stack.setCurrentWidget(self.preview_browser)

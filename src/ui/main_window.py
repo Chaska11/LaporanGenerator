@@ -1,7 +1,9 @@
 from PySide6.QtWidgets import (
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QListView,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -48,6 +50,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("Laporan Generator")
+        self.setMinimumSize(960, 600)
 
         self.report_state = ReportState()
 
@@ -66,7 +69,15 @@ class MainWindow(QMainWindow):
         self._create_status_bar()
         self._connect_signals()
 
+        # Memaksa seluruh QComboBox di semua halaman menggunakan QListView
+        # agar stylesheet QSS (warna oranye & teks putih) bekerja sempurna di macOS
+        self._apply_combobox_fix()
+
         self._show_page(0)
+
+    def _apply_combobox_fix(self) -> None:
+        for combo in self.findChildren(QComboBox):
+            combo.setView(QListView())
 
     def _create_pages(self) -> None:
         self.dashboard_page = DashboardPage(
@@ -193,6 +204,10 @@ class MainWindow(QMainWindow):
 
     def _import_template(self) -> None:
         dialog = TemplateImportDialog(self.template_registry, self)
+        # Memaksa QComboBox di dalam dialog popup Impor Template ikut diperbaiki
+        for combo in dialog.findChildren(QComboBox):
+            combo.setView(QListView())
+
         if dialog.exec() != dialog.DialogCode.Accepted:
             return
         self.report_state.template = self.template_registry.get_active()

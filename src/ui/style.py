@@ -188,11 +188,24 @@ QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDateEdit:focus {
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
     color: #22303F;
-    selection-background-color: #EE6C4D;
-    selection-color: #FFFFFF;
     border: 1px solid #E2E6EA;
-    outline: 0;
+    border-radius: 6px;
+    outline: 0px;
     padding: 4px;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: 26px;
+    padding: 4px 8px;
+    background-color: #FFFFFF;
+    color: #22303F;
+    border-radius: 4px;
+}
+
+QComboBox QAbstractItemView::item:selected,
+QComboBox QAbstractItemView::item:hover {
+    background-color: #3D5A80;
+    color: #FFFFFF;
 }
 
 QCalendarWidget QWidget {

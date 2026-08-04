@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListView,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -151,6 +152,10 @@ class TemplateImportDialog(QDialog):
 
             category_combo = QComboBox()
             category_combo.setMinimumWidth(180)
+            # Sama seperti _apply_combobox_fix di MainWindow: memaksa QListView
+            # agar QSS (teks putih di atas latar gelap saat dropdown terbuka)
+            # bekerja sempurna di macOS.
+            category_combo.setView(QListView())
             category_combo.addItem(IGNORE_LABEL)
             for key, info in CATEGORY_CATALOG.items():
                 category_combo.addItem(info.label, key)
