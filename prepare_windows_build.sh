@@ -16,7 +16,7 @@ mkdir -p "$STAGE"
 cp "$ROOT/LaporanGenerator_win.spec" "$STAGE/"
 cp "$ROOT/build_app.bat" "$STAGE/"
 cp "$ROOT/requirements.txt" "$STAGE/"
-cp "$ROOT/PANDUAN_WINDOWS.md" "$STAGE/"
+cp "$ROOT/PANDUAN_WINDOWS.txt" "$STAGE/"
 
 # Kode aplikasi (semua isi src/)
 cp -R "$ROOT/src" "$STAGE/src"
