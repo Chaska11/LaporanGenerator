@@ -15,7 +15,7 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
-from services.template_registry import TemplateRegistry
+from services.template_registry import BUILTIN_TEMPLATE_ID, TemplateRegistry
 from ui.widgets.page_header import PageHeader
 
 WORKFLOW_STEPS = (
@@ -29,6 +29,7 @@ WORKFLOW_STEPS = (
 class DashboardPage(QWidget):
     template_changed = Signal(str)
     import_template_requested = Signal()
+    delete_template_requested = Signal(str)
 
     def __init__(
         self,
@@ -79,9 +80,13 @@ class DashboardPage(QWidget):
         self.template_combo.setToolTip("Format tabel kegiatan dan kop surat yang dipakai laporan")
         self.import_template_button = QPushButton("Impor Template…")
         self.import_template_button.setToolTip("Mengimpor template laporan .docx kustom")
+        self.delete_template_button = QPushButton("Hapus Template")
+        self.delete_template_button.setToolTip("Menghapus template impor beserta file .docx sumbernya")
+        self.delete_template_button.setEnabled(False)
 
         combo_row.addWidget(self.template_combo, 1)
         combo_row.addWidget(self.import_template_button)
+        combo_row.addWidget(self.delete_template_button)
 
         layout.addLayout(combo_row)
         self.template_hint = QLabel("")
@@ -91,8 +96,14 @@ class DashboardPage(QWidget):
 
         self.template_combo.currentIndexChanged.connect(self._on_template_changed)
         self.import_template_button.clicked.connect(self.import_template_requested.emit)
+        self.delete_template_button.clicked.connect(self._request_delete_template)
 
         return group_box
+
+    def _request_delete_template(self) -> None:
+        template_id = self.template_combo.currentData()
+        if template_id:
+            self.delete_template_requested.emit(template_id)
 
     def _refresh_template_combo(self) -> None:
         active_id = self.template_registry.get_active().id
@@ -103,11 +114,19 @@ class DashboardPage(QWidget):
             if template.id == active_id:
                 self.template_combo.setCurrentIndex(self.template_combo.count() - 1)
         self.template_combo.blockSignals(False)
+        self._update_delete_button_state()
+
+    def _update_delete_button_state(self) -> None:
+        template_id = self.template_combo.currentData()
+        self.delete_template_button.setEnabled(
+            template_id is not None and template_id != BUILTIN_TEMPLATE_ID
+        )
 
     def _on_template_changed(self) -> None:
         template_id = self.template_combo.currentData()
         if template_id:
             self.template_changed.emit(template_id)
+        self._update_delete_button_state()
 
     def _create_summary_group(self) -> QGroupBox:
         group_box = QGroupBox("Ringkasan Data")

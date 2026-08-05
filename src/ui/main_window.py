@@ -19,7 +19,7 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
-from services.template_registry import TemplateRegistry
+from services.template_registry import BUILTIN_TEMPLATE, TemplateRegistry
 from ui.pages.activity_page import ActivityPage
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.input_page import InputPage
@@ -191,6 +191,8 @@ class MainWindow(QMainWindow):
         self.dashboard_page.go_input_button.clicked.connect(lambda: self._show_page(self.INPUT_PAGE_INDEX))
         self.dashboard_page.template_changed.connect(self._on_template_changed)
         self.dashboard_page.import_template_requested.connect(self._import_template)
+        self.dashboard_page.delete_template_requested.connect(self._delete_template)
+        self.input_page.delete_template_requested.connect(self._delete_template)
 
     def _on_activity_generated(self, records: list, template) -> None:
         self.activity_page.load_records(records, template)
@@ -213,6 +215,38 @@ class MainWindow(QMainWindow):
         self.report_state.template = self.template_registry.get_active()
         self.dashboard_page.refresh_summary()
         self.input_page.sync_template_selection()
+
+    def _delete_template(self, template_id: str) -> None:
+        template = self.template_registry.get(template_id)
+        if template is None or template.id == BUILTIN_TEMPLATE.id:
+            return
+
+        confirmed = QMessageBox.question(
+            self,
+            "Hapus Template",
+            f"Hapus template \"{template.name}\"?\n"
+            "File .docx sumber juga akan dihapus dari disk.",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if confirmed != QMessageBox.Yes:
+            return
+
+        try:
+            if template.template_path.exists():
+                template.template_path.unlink()
+        except OSError:
+            pass
+
+        self.template_registry.delete_imported(template_id)
+        if self.report_state.template.id == template_id:
+            self.template_registry.set_active(BUILTIN_TEMPLATE.id)
+
+        self.report_state.template = self.template_registry.get_active()
+        self.dashboard_page.refresh_summary()
+        self.input_page.sync_template_selection()
+        self.input_page.sync_activity_page()
+        self.preview_page.refresh_preview()
 
     def _show_page(self, index: int) -> None:
         # Warn before leaving Settings with unsaved changes.

@@ -79,7 +79,7 @@ def _table_rows_html(records: list[ActivityRecord], template: TemplateDefinition
             cells = [day_cell]
             for column in template.categories:
                 value = record.counts.get(column.key, 0)
-                cells.append(f'<td style="text-align:center; color:#111827; border:1px solid #333333;">{_esc(value)}</td>')
+                cells.append(f'<td style="text-align:center; color:#111827; border:1px solid #333333;">{_esc(value or "")}</td>')
             rows.append("<tr>" + "".join(cells) + "</tr>")
     return "\n".join(rows)
 

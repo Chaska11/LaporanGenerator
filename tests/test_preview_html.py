@@ -80,3 +80,10 @@ def test_placeholder_number_when_document_number_empty():
 def test_renders_counts():
     html = build_preview_html(_state(), _records())
     assert "3" in html  # day 1 resep_individual
+
+
+def test_empty_daily_counts_render_blank():
+    html = build_preview_html(_state(), _records())
+    # Only TOTAL-row cells may show 0; per-day blank cells must stay empty.
+    # Day 1's resep_individual total is 3 (non-zero), so one TOTAL cell is "3".
+    assert html.count(">0<") == len(BUILTIN_TEMPLATE.categories) - 1

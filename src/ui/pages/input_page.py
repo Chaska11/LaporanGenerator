@@ -23,7 +23,7 @@ from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
-from services.template_registry import TemplateRegistry
+from services.template_registry import BUILTIN_TEMPLATE_ID, TemplateRegistry
 from ui.widgets.page_header import PageHeader
 from utils.constants import MONTHS
 from utils.report_state import ReportState
@@ -32,6 +32,7 @@ from utils.report_state import ReportState
 class InputPage(QWidget):
     activity_generated = Signal(list, object)
     show_preview_requested = Signal()
+    delete_template_requested = Signal(str)
 
     def __init__(
         self,
@@ -127,9 +128,24 @@ class InputPage(QWidget):
         self.template_combo.setToolTip("Format tabel kegiatan dan kop surat yang dipakai laporan")
         self.template_combo.setMinimumWidth(350)
 
-        form_layout.addRow(QLabel("Template"), self.template_combo)
+        self.delete_template_button = QPushButton("Hapus Template")
+        self.delete_template_button.setToolTip("Menghapus template impor beserta file .docx sumbernya")
+        self.delete_template_button.setEnabled(False)
+
+        template_row = QHBoxLayout()
+        template_row.addWidget(self.template_combo, 1)
+        template_row.addWidget(self.delete_template_button)
+
+        form_layout.addRow(QLabel("Template"), template_row)
+
+        self.delete_template_button.clicked.connect(self._request_delete_template)
 
         return group_box
+
+    def _request_delete_template(self) -> None:
+        template_id = self.template_combo.currentData()
+        if template_id:
+            self.delete_template_requested.emit(template_id)
 
     def _create_document_info_group(self) -> QGroupBox:
         group_box = QGroupBox("Informasi Dokumen")
@@ -306,6 +322,13 @@ class InputPage(QWidget):
             if template.id == active_id:
                 self.template_combo.setCurrentIndex(self.template_combo.count() - 1)
         self.template_combo.blockSignals(False)
+        self._update_delete_button_state()
+
+    def _update_delete_button_state(self) -> None:
+        template_id = self.template_combo.currentData()
+        self.delete_template_button.setEnabled(
+            template_id is not None and template_id != BUILTIN_TEMPLATE_ID
+        )
 
     def sync_template_selection(self) -> None:
         template = self.template_registry.get_active()
@@ -319,6 +342,7 @@ class InputPage(QWidget):
             return
         self.template_registry.set_active(template_id)
         self.report_state.template = template
+        self._update_delete_button_state()
 
     def _update_quarter(self) -> None:
         month_number = MONTHS.index(self.month_combo.currentText()) + 1

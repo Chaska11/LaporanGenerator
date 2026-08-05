@@ -156,7 +156,7 @@ class ActivityPage(QWidget):
             self.table.horizontalHeaderItem(column_index).setToolTip(CATEGORY_CATALOG[column.key].tooltip)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeToContents)
-        header.setStretchLastSection(True)
+        header.setStretchLastSection(False)
 
     def _render_total_row(self) -> None:
         # Mirrors DocumentGenerator's TOTAL row so the user sees, live,
