@@ -121,14 +121,22 @@ def test_copy_builtin_creates_imported_template(qapp, db, monkeypatch, tmp_path)
     _select_template_row(page, BUILTIN_TEMPLATE.id)
     page.copy_template_button.click()
 
-    assert page.template_table.rowCount() == before + 1
-    copies = page.template_registry.all()
-    imported = [template for template in copies if template.id.startswith("imported_")]
-    assert len(imported) == 1
-    assert imported[0].name == f"Salinan {BUILTIN_TEMPLATE.name}"
-    assert imported[0].template_path.exists()
-    # Copy must not become active.
-    assert page.template_registry.get_active().id == BUILTIN_TEMPLATE.id
+    imported = []
+    try:
+        assert page.template_table.rowCount() == before + 1
+        copies = page.template_registry.all()
+        imported = [template for template in copies if template.id.startswith("imported_")]
+        assert len(imported) == 1
+        assert imported[0].name == f"Salinan {BUILTIN_TEMPLATE.name}"
+        assert imported[0].template_path.exists()
+        # Copy must not become active.
+        assert page.template_registry.get_active().id == BUILTIN_TEMPLATE.id
+    finally:
+        # duplicate() writes the copy next to the built-in source inside the
+        # repo's templates/ dir; remove it so the working tree stays clean.
+        for template in imported:
+            if template.template_path.exists():
+                template.template_path.unlink()
 
 
 def test_copy_imported_creates_second_imported_template(qapp, db, monkeypatch, tmp_path):
