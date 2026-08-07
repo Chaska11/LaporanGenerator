@@ -149,11 +149,19 @@ class ActivityPage(QWidget):
         self.table.blockSignals(False)
 
     def _configure_columns(self, categories) -> None:
-        headers = ["TGL"] + [CATEGORY_CATALOG[column.key].label for column in categories]
+        def _label(column) -> str:
+            if column.label:
+                return column.label
+            info = CATEGORY_CATALOG.get(column.key)
+            return info.label if info else (column.key or "Kolom")
+
+        headers = ["TGL"] + [_label(column) for column in categories]
         self.table.setColumnCount(len(headers))
         self.table.setHorizontalHeaderLabels(headers)
         for column_index, column in enumerate(categories, start=FIRST_CATEGORY_COLUMN):
-            self.table.horizontalHeaderItem(column_index).setToolTip(CATEGORY_CATALOG[column.key].tooltip)
+            info = CATEGORY_CATALOG.get(column.key)
+            tooltip = info.tooltip if info else (column.key or "Kolom")
+            self.table.horizontalHeaderItem(column_index).setToolTip(tooltip)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeToContents)
         header.setStretchLastSection(False)

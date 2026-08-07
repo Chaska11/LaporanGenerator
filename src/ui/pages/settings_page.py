@@ -127,6 +127,7 @@ class SettingsPage(QWidget):
         self.employee_table.setColumnCount(len(EMPLOYEE_COLUMNS))
         self.employee_table.setHorizontalHeaderLabels(EMPLOYEE_COLUMNS)
         self._style_table(self.employee_table, stretch_all=True)
+        self._enable_master_editing(self.employee_table)
         layout.addWidget(self.employee_table)
 
         remove_employee_row = QHBoxLayout()
@@ -168,6 +169,7 @@ class SettingsPage(QWidget):
         self.signer_table.setColumnCount(len(SIGNER_COLUMNS))
         self.signer_table.setHorizontalHeaderLabels(SIGNER_COLUMNS)
         self._style_table(self.signer_table, stretch_all=True)
+        self._enable_master_editing(self.signer_table)
         layout.addWidget(self.signer_table)
 
         remove_signer_row = QHBoxLayout()
@@ -182,8 +184,9 @@ class SettingsPage(QWidget):
         table.insertRow(row)
 
         for column, value in enumerate(values):
+            # Keep the item editable so a mistyped value can be corrected
+            # in place (double-click the cell).
             item = QTableWidgetItem(value)
-            item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             item.setToolTip(value)
             table.setItem(row, column, item)
 
@@ -281,6 +284,16 @@ class SettingsPage(QWidget):
         if stretch_all:
             table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
 
+    def _enable_master_editing(self, table: QTableWidget) -> None:
+        """Let the user fix a mistyped name/jabatan/NIP directly in the row
+        (double-click a cell to edit). Values are read back on save, so no
+        separate dialog is needed."""
+        table.setEditTriggers(
+            QAbstractItemView.DoubleClicked
+            | QAbstractItemView.EditKeyPressed
+            | QAbstractItemView.AnyKeyPressed
+        )
+
     def _create_entry_table(self) -> AutoHeightTable:
         table = AutoHeightTable()
         table.setColumnCount(2)
@@ -333,6 +346,8 @@ class SettingsPage(QWidget):
         self.remove_employee_button.clicked.connect(lambda: self._remove_selected_row(self.employee_table))
         self.add_signer_button.clicked.connect(self._add_signer)
         self.remove_signer_button.clicked.connect(lambda: self._remove_selected_row(self.signer_table))
+        self.employee_table.itemChanged.connect(self._on_master_item_changed)
+        self.signer_table.itemChanged.connect(self._on_master_item_changed)
         self.add_holiday_button.clicked.connect(self._add_holiday)
         self.pick_holiday_dates_button.clicked.connect(self._pick_holiday_dates)
         self.remove_holiday_button.clicked.connect(lambda: self._remove_selected_row(self.holiday_table))
@@ -344,6 +359,7 @@ class SettingsPage(QWidget):
         self.save_settings_button.clicked.connect(self._on_save_settings)
 
     def _load_data(self) -> None:
+        self._loading_master_data = True
         for employee in self.employee_repository.get_all():
             self._add_master_row(
                 self.employee_table,
@@ -366,6 +382,14 @@ class SettingsPage(QWidget):
         if default_folder:
             self.default_folder_edit.setText(default_folder)
             self.default_folder_edit.setCursorPosition(0)
+        self._loading_master_data = False
+
+    def _on_master_item_changed(self, item) -> None:
+        # itemChanged also fires while the master rows are being (re)populated;
+        # ignore those so opening Settings doesn't mark the page dirty.
+        if getattr(self, "_loading_master_data", False):
+            return
+        self._mark_dirty()
 
     def _on_save_settings(self) -> bool:
         try:

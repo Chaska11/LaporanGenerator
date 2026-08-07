@@ -48,9 +48,7 @@ def test_delete_button_state_follows_selected_template(qapp, db, tmp_path):
     assert window.dashboard_page.delete_template_button.isEnabled()
     assert window.input_page.delete_template_button.isEnabled()
 
-    window.dashboard_page.template_combo.setCurrentIndex(
-        window.dashboard_page.template_combo.findData(BUILTIN_TEMPLATE.id)
-    )
+    window.dashboard_page._on_template_changed(BUILTIN_TEMPLATE.id)
     window.input_page.template_combo.setCurrentIndex(
         window.input_page.template_combo.findData(BUILTIN_TEMPLATE.id)
     )
@@ -58,9 +56,7 @@ def test_delete_button_state_follows_selected_template(qapp, db, tmp_path):
     assert not window.dashboard_page.delete_template_button.isEnabled()
     assert not window.input_page.delete_template_button.isEnabled()
 
-    window.dashboard_page.template_combo.setCurrentIndex(
-        window.dashboard_page.template_combo.findData(definition.id)
-    )
+    window.dashboard_page._on_template_changed(definition.id)
     window.input_page.template_combo.setCurrentIndex(
         window.input_page.template_combo.findData(definition.id)
     )

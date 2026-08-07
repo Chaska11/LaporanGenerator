@@ -1,3 +1,5 @@
+from PySide6.QtCore import Qt
+
 from services.app_settings_repository import AppSettingsRepository
 from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
@@ -78,3 +80,24 @@ def test_duplicate_leave_date_is_skipped(qapp, db, monkeypatch):
     page.leave_type_edit.setText("Sakit")
     page._add_leave()
     assert page.leave_table.rowCount() == 2  # duplicate date skipped
+
+
+def test_master_cells_are_editable_and_mark_dirty(qapp, db, monkeypatch):
+    page = _make_page(monkeypatch)
+    # Opening Settings must not mark the page dirty.
+    assert not page.is_dirty()
+
+    name_item = page.employee_table.item(0, 0)
+    assert name_item.flags() & Qt.ItemIsEditable
+    name_item.setText("Nama Terkoreksi, Apt.")
+    assert page.is_dirty()
+
+    signer_item = page.signer_table.item(0, 1)  # Jabatan
+    assert signer_item.flags() & Qt.ItemIsEditable
+    signer_item.setText("Jabatan Terkoreksi")
+    assert page.is_dirty()
+
+# Corrected values are persisted on save.
+    page._on_save_settings()
+    saved = EmployeeRepository().get_all()
+    assert any(employee.name == "Nama Terkoreksi, Apt." for employee in saved)

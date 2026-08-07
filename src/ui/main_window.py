@@ -26,6 +26,7 @@ from ui.pages.input_page import InputPage
 from ui.pages.preview_page import PreviewPage
 from ui.pages.settings_page import SettingsPage
 from ui.template_import_dialog import TemplateImportDialog
+from utils.constants import APP_VERSION
 from utils.report_state import ReportState
 
 
@@ -49,7 +50,7 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
 
-        self.setWindowTitle("Laporan Generator")
+        self.setWindowTitle(f"Laporan Generator v{APP_VERSION}")
         self.setMinimumSize(960, 600)
 
         self.report_state = ReportState()
@@ -218,7 +219,7 @@ class MainWindow(QMainWindow):
 
     def _delete_template(self, template_id: str) -> None:
         template = self.template_registry.get(template_id)
-        if template is None or template.id == BUILTIN_TEMPLATE.id:
+        if template is None or template.id == BUILTIN_TEMPLATE.id or not template.id.startswith("imported_"):
             return
 
         confirmed = QMessageBox.question(

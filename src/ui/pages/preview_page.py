@@ -97,6 +97,42 @@ def _totals_row_html(records: list[ActivityRecord], template: TemplateDefinition
     return "<tr>" + "".join(cells) + "</tr>"
 
 
+def _category_header(column) -> str:
+    if column.label:
+        return column.label
+    info = CATEGORY_CATALOG.get(column.key)
+    return info.header if info else (column.key or "Kolom")
+
+
+def _aligned_group_headers(template: TemplateDefinition) -> list[tuple[str, int]]:
+    """Recompute group-header spans so the group row always matches the set of
+    selected category columns (imported templates may omit some columns). The
+    date column is never part of the category set, so it is filtered out here
+    and rendered separately as a rowspanned TGL header."""
+    absolute_label: dict[int, str] = {}
+    cursor = 0
+    for label, span in template.group_headers:
+        for index in range(cursor, cursor + span):
+            absolute_label[index] = label
+        cursor += span
+
+    aligned: list[list[str | int]] = []
+    for column in template.categories:
+        label = absolute_label.get(column.column_index) or "KATEGORI"
+        if aligned and aligned[-1][0] == label:
+            aligned[-1][1] += 1
+        else:
+            aligned.append([label, 1])
+
+    result: list[tuple[str, int]] = []
+    for label, span in aligned:
+        header = str(label)
+        if header.upper().startswith("TGL"):
+            continue
+        result.append((header, int(span)))
+    return result
+
+
 def build_preview_html(
     data: InputData | None,
     records: list[ActivityRecord],
@@ -129,12 +165,15 @@ def build_preview_html(
         ]
     )
 
-    # Memperbaiki pergeseran header dengan menerapkan rowspan="2" untuk header ber-span 1 (seperti TGL)
-    group_cells = []
-    for header, span in template.group_headers:
+    # TGL header is rowspanned so it stays aligned with the day column in the
+    # body rows; group cells are compressed to the selected category columns.
+    group_cells = [
+        f'<th rowspan="2" style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; vertical-align:middle; text-align:center;">TGL</th>'
+    ]
+    for header, span in _aligned_group_headers(template):
         if span == 1:
             group_cells.append(
-                f'<th rowspan="2" style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; vertical-align:middle; text-align:center;">{esc(header)}</th>'
+                f'<th style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; text-align:center;">{esc(header)}</th>'
             )
         else:
             group_cells.append(
@@ -143,7 +182,7 @@ def build_preview_html(
     group_row = "<tr>" + "".join(group_cells) + "</tr>"
 
     column_row = "<tr>" + "".join(
-        f'<th style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; text-align:center;">{esc(CATEGORY_CATALOG[column.key].header)}</th>' for column in template.categories
+        f'<th style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; text-align:center;">{esc(_category_header(column))}</th>' for column in template.categories
     ) + "</tr>"
 
     table_html = (

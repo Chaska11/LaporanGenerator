@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Menyiapkan folder build Windows: menyalin hanya file yang dibutuhkan
-# untuk menjalankan build_app.bat di komputer Windows, lalu me-zip-nya.
+# Menyiapkan folder build Windows (Laporan Generator v2.0.0): menyalin hanya
+# file yang dibutuhkan untuk menjalankan build_app.bat di komputer Windows,
+# lalu me-zip-nya.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

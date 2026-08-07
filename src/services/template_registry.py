@@ -87,10 +87,69 @@ CATEGORY_CATALOG: dict[str, CategoryInfo] = {
         tooltip="MONITORING SUHU DAN KELEMBAPAN",
         aliases=(
             "MONITORING SUHU DAN KELEMBAPAN",
+            "MONITORING SUHU DAN KELEMBABAN",
             "MONITORING SUHU",
             "SUHU DAN KELEMBAPAN",
+            "SUHU DAN KELEMBABAN",
             "SUHU KELEMBAPAN",
             "SUHU",
+        ),
+    ),
+    "rincian_pemakaian_obat": CategoryInfo(
+        label="Rincian Pemakaian Obat",
+        header="MEMBUAT RINCIAN PEMAKAIAN OBAT DAN BIAYA",
+        tooltip="MEMBUAT RINCIAN PEMAKAIAN OBAT DAN BIAYA",
+        aliases=("MEMBUAT RINCIAN PEMAKAIAN OBAT DAN BIAYA", "RINCIAN PEMAKAIAN OBAT"),
+    ),
+    "menerima_memeriksa_perbekalan_fpo": CategoryInfo(
+        label="Terima & Periksa Perbekalan (FPO)",
+        header="MENERIMA &MEMERIKSA PERBEKALAN FARMASI (FPO)",
+        tooltip="MENERIMA &MEMERIKSA PERBEKALAN FARMASI (FPO)",
+        aliases=(
+            "MENERIMA MEMERIKSA PERBEKALAN FARMASI FPO",
+            "MENERIMA DAN MEMERIKSA PERBEKALAN",
+            "MENERIMA MEMERIKSA PERBEKALAN",
+            "MENERIMA MEMERIKSA PERBEKALAN FARMASI",
+        ),
+    ),
+    "menyimpan_perbekalan": CategoryInfo(
+        label="Menyimpan Perbekalan",
+        header="MENYIMPAN PERBEKALAN FARMASI",
+        tooltip="MENYIMPAN PERBEKALAN FARMASI",
+        aliases=("MENYIMPAN PERBEKALAN FARMASI", "MENYIMPAN PERBEKALAN"),
+    ),
+    "mendistribusikan_perbekalan": CategoryInfo(
+        label="Mendistribusikan Perbekalan",
+        header="MENDISTRIBUSIKAN PERBEKALAN FARMASI",
+        tooltip="MENDISTRIBUSIKAN PERBEKALAN FARMASI",
+        aliases=("MENDISTRIBUSIKAN PERBEKALAN FARMASI", "MENDISTRIBUSIKAN PERBEKALAN", "DISTRIBUSI PERBEKALAN"),
+    ),
+    "serah_terima_stok_narkotika": CategoryInfo(
+        label="Serah Terima Stok Narkotika",
+        header="SERAH TERIMA KESESUAIAN STOK NARKOTIKA PSIKOTROPIKA",
+        tooltip="SERAH TERIMA KESESUAIAN STOK NARKOTIKA PSIKOTROPIKA",
+        aliases=(
+            "SERAH TERIMA KESESUAIAN STOK NARKOTIKA PSIKOTROPIKA",
+            "SERAH TERIMA STOK NARKOTIKA PSIKOTROPIKA",
+            "SERAH TERIMA STOK NARKOTIKA",
+            "SERAH TERIMA KESESUAIAN STOK NARKOTIKA",
+        ),
+    ),
+    "pengembangan_kompetensi": CategoryInfo(
+        label="Pengembangan Kompetensi",
+        header="PENGEMBANGAN KOMPETENSI",
+        tooltip="PENGEMBANGAN KOMPETENSI",
+        aliases=("PENGEMBANGAN KOMPETENSI", "PENGEMBANGAN KOMPTENSI"),
+    ),
+    "terima_simpan_perbekalan_fpo": CategoryInfo(
+        label="Terima & Simpan Perbekalan (FPO)",
+        header="MENERIMA &MENYIMPAN PERBEKALAN FARMASI (FPO)",
+        tooltip="MENERIMA &MENYIMPAN PERBEKALAN FARMASI (FPO)",
+        aliases=(
+            "MENERIMA MENYIMPAN PERBEKALAN FARMASI FPO",
+            "MENERIMA DAN MENYIMPAN PERBEKALAN FPO",
+            "TERIMA SIMPAN PERBEKALAN",
+            "MENERIMA MENYIMPAN PERBEKALAN",
         ),
     ),
 }
@@ -100,6 +159,7 @@ CATEGORY_CATALOG: dict[str, CategoryInfo] = {
 class CategoryColumn:
     column_index: int
     key: str
+    label: str = ""  # optional display label overriding the catalog default
 
 
 @dataclass(frozen=True)
@@ -118,6 +178,7 @@ class TemplateDefinition:
     kop: tuple[str, ...] = ()
     kop_sub: tuple[str, ...] = ()
     font_family: str = "Times New Roman"
+    description: str = ""
 
     def category_keys(self) -> tuple[str, ...]:
         return tuple(column.key for column in self.categories)
@@ -148,11 +209,85 @@ BUILTIN_TEMPLATE = TemplateDefinition(
         "DINAS KESEHATAN",
         "RUMAH SAKIT UMUM DAERAH dr. ADHYATMA, MPH",
     ),
+kop_sub=(
+        "Jalan Walisongo Km. 8.5 Nomor 137, Kota Semarang, Jawa Tengah, Kode Pos 50185 "
+        "Telepon 024-7605378, 7605297, Faksimile 024-7604398",
+        "Laman https://rsadhyatma.jatengprov.go.id, Pos el rsadhyatma@jatengprov.go.id",
+    ),
+    description="Laporan kegiatan bulanan farmasi dengan 6 kolom kategori (default).",
+)
+
+TIPE_2_TEMPLATE_ID = "surat_keterangan_tipe_2"
+
+TIPE_2_TEMPLATE = TemplateDefinition(
+    id=TIPE_2_TEMPLATE_ID,
+    name="Surat Keterangan Tipe 2",
+    template_path=resource_path("templates/TEMPLATE_SURAT_KETERANGAN_TIPE 2.docx"),
+    output_prefix="Surat_Keterangan_Tipe_2",
+    categories=(
+        CategoryColumn(column_index=1, key="resep_individual"),
+        CategoryColumn(column_index=2, key="rincian_pemakaian_obat"),
+        CategoryColumn(column_index=3, key="menerima_memeriksa_perbekalan_fpo"),
+        CategoryColumn(column_index=4, key="menyimpan_perbekalan"),
+        CategoryColumn(column_index=5, key="mendistribusikan_perbekalan"),
+        CategoryColumn(column_index=6, key="monitoring_suhu_kelembaban"),
+        CategoryColumn(column_index=7, key="serah_terima_stok_narkotika"),
+        CategoryColumn(column_index=8, key="pengembangan_kompetensi"),
+    ),
+    group_headers=(
+        ("TGL", 1),
+        ("JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK", 2),
+        ("JUMLAH KEGIATAN PENGELOLAAN PERBEKALAN FARMASI", 6),
+    ),
+    kop=(
+        "PEMERINTAH PROVINSI JAWA TENGAH",
+        "DINAS KESEHATAN",
+        "RUMAH SAKIT UMUM DAERAH dr. ADHYATMA, MPH",
+    ),
     kop_sub=(
         "Jalan Walisongo Km. 8.5 Nomor 137, Kota Semarang, Jawa Tengah, Kode Pos 50185 "
         "Telepon 024-7605378, 7605297, Faksimile 024-7604398",
         "Laman https://rsadhyatma.jatengprov.go.id, Pos el rsadhyatma@jatengprov.go.id",
     ),
+    description="Surat Keterangan yang juga memuat tabel 8 kolom aktivitas farmasi (penyiapan + pengelolaan perbekalan).",
+)
+
+TIPE_3_TEMPLATE_ID = "surat_keterangan_tipe_3"
+
+TIPE_3_TEMPLATE = TemplateDefinition(
+    id=TIPE_3_TEMPLATE_ID,
+    name="Surat Keterangan Tipe 3",
+    template_path=resource_path("templates/TEMPLATE_SURAT_KETERANGAN_TIPE 3.docx"),
+    output_prefix="Surat_Keterangan_Tipe_3",
+    categories=(
+        CategoryColumn(column_index=1, key="resep_individual"),
+        CategoryColumn(column_index=2, key="terima_simpan_perbekalan_fpo"),
+        CategoryColumn(column_index=3, key="monitoring_suhu_kelembaban"),
+        CategoryColumn(column_index=4, key="serah_terima_stok_narkotika"),
+        CategoryColumn(column_index=5, key="pengembangan_kompetensi"),
+    ),
+    group_headers=(
+        ("TGL", 1),
+        ("JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK", 1),
+        ("JUMLAH KEGIATAN PENGELOLAAN PERBEKALAN FARMASI", 4),
+    ),
+    kop=(
+        "PEMERINTAH PROVINSI JAWA TENGAH",
+        "DINAS KESEHATAN",
+        "RUMAH SAKIT UMUM DAERAH dr. ADHYATMA, MPH",
+    ),
+    kop_sub=(
+        "Jalan Walisongo Km. 8.5 Nomor 137, Kota Semarang, Jawa Tengah, Kode Pos 50185 "
+        "Telepon 024-7605378, 7605297, Faksimile 024-7604398",
+        "Laman https://rsadhyatma.jatengprov.go.id, Pos el rsadhyatma@jatengprov.go.id",
+    ),
+    description="Surat Keterangan ringkas dengan tabel 5 kolom kegiatan farmasi.",
+)
+
+BUILTIN_TEMPLATES: tuple[TemplateDefinition, ...] = (
+    BUILTIN_TEMPLATE,
+    TIPE_2_TEMPLATE,
+    TIPE_3_TEMPLATE,
 )
 
 IMPORTED_TEMPLATES_KEY = "imported_templates"
@@ -170,12 +305,25 @@ def _definition_to_dict(definition: TemplateDefinition) -> dict:
         "data_row_count": definition.data_row_count,
         "total_row_is_last": definition.total_row_is_last,
         "date_column_index": definition.date_column_index,
-        "categories": [[column.column_index, column.key] for column in definition.categories],
+        "categories": [[column.column_index, column.key, column.label] for column in definition.categories],
         "group_headers": [[header, span] for header, span in definition.group_headers],
         "kop": list(definition.kop),
         "kop_sub": list(definition.kop_sub),
         "font_family": definition.font_family,
+        "description": definition.description,
     }
+
+
+def _definition_categories_from(item: dict) -> tuple[CategoryColumn, ...]:
+    categories: list[CategoryColumn] = []
+    for entry in item.get("categories", []):
+        try:
+            index, key = int(entry[0]), str(entry[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        label = str(entry[2]) if len(entry) > 2 and entry[2] else ""
+        categories.append(CategoryColumn(column_index=index, key=key, label=label))
+    return tuple(categories)
 
 
 def _definition_from_dict(item: dict) -> TemplateDefinition:
@@ -189,14 +337,12 @@ def _definition_from_dict(item: dict) -> TemplateDefinition:
         data_row_count=int(item.get("data_row_count", 31)),
         total_row_is_last=bool(item.get("total_row_is_last", True)),
         date_column_index=int(item.get("date_column_index", 0)),
-        categories=tuple(
-            CategoryColumn(column_index=int(index), key=str(key))
-            for index, key in item.get("categories", [])
-        ),
+        categories=_definition_categories_from(item),
         group_headers=tuple((str(header), int(span)) for header, span in item.get("group_headers", [])),
         kop=tuple(item.get("kop", [])),
         kop_sub=tuple(item.get("kop_sub", [])),
         font_family=str(item.get("font_family", "Times New Roman")),
+        description=str(item.get("description", "")),
     )
 
 
@@ -211,7 +357,7 @@ class TemplateRegistry:
         return BUILTIN_TEMPLATE
 
     def all(self) -> list[TemplateDefinition]:
-        return [BUILTIN_TEMPLATE, *self.load_imported()]
+        return [*BUILTIN_TEMPLATES, *self.load_imported()]
 
     def load_imported(self) -> list[TemplateDefinition]:
         raw = self._settings.get(IMPORTED_TEMPLATES_KEY)
@@ -259,7 +405,10 @@ class TemplateRegistry:
 
 
 def _normalize(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", text.strip().lower())
+    # Collapse every run of non-alphanumerics to a single space, then trim so
+    # stray separators (e.g. ")" in "(FPO)") don't leave a trailing space that
+    # breaks exact alias matching.
+    return re.sub(r"[^a-z0-9]+", " ", text.strip().lower()).strip()
 
 
 def match_category_key(header: str) -> str | None:
@@ -289,6 +438,7 @@ class DetectionResult:
     total_row_is_last: bool
     total_columns: int
     columns: tuple[DetectedCategory, ...]
+    group_headers: tuple[tuple[str, int], ...] = ()
 
 
 def _cell_text(cell) -> str:
@@ -375,6 +525,8 @@ def detect_template(docx_path: Path) -> DetectionResult:
             )
         )
 
+    group_headers = _detect_group_headers(table, header_row_count, total_columns)
+
     return DetectionResult(
         table_index=table_index,
         date_column_index=date_column_index,
@@ -383,21 +535,63 @@ def detect_template(docx_path: Path) -> DetectionResult:
         total_row_is_last=total_row_is_last,
         total_columns=total_columns,
         columns=tuple(columns),
+        group_headers=group_headers,
     )
+
+
+def _detect_group_headers(
+    table,
+    header_row_count: int,
+    total_columns: int,
+) -> tuple[tuple[str, int], ...]:
+    """Reconstruct the merged group-header row (the one above the category
+    headers) so imported templates render the same two-row table header as
+    the built-in ones. Returns (label, span) per grid segment; empty when the
+    layout has a single header row."""
+    if header_row_count < 2:
+        return ()
+
+    group_row = table.rows[header_row_count - 2]
+    groups: list[tuple[str, int]] = []
+    segment_cell = None
+    segment_start = 0
+
+    for column_index in range(total_columns):
+        cell = group_row.cells[column_index]
+        if segment_cell is None:
+            segment_cell = cell._tc
+            segment_start = column_index
+        elif cell._tc is segment_cell:
+            continue  # same merged cell, extend span
+        else:
+            text = _cell_text(group_row.cells[segment_start]) or f"Kolom {segment_start + 1}"
+            groups.append((text, column_index - segment_start))
+            segment_cell = cell._tc
+            segment_start = column_index
+
+    if segment_cell is not None:
+        text = _cell_text(group_row.cells[segment_start]) or f"Kolom {segment_start + 1}"
+        groups.append((text, total_columns - segment_start))
+
+    return tuple(groups)
 
 
 def build_imported_definition(
     docx_path: Path,
     name: str,
     detection: DetectionResult,
-    selected_keys: list[tuple[int, str | None]],
+    selected_keys: list[tuple[int, str | None, str | None]] | list[tuple[int, str | None]],
 ) -> TemplateDefinition:
-    """Assemble a TemplateDefinition from an import; None keys are skipped."""
-    categories = tuple(
-        CategoryColumn(column_index=column_index, key=key)
-        for column_index, key in selected_keys
-        if key
-    )
+    """Assemble a TemplateDefinition from an import; None keys are skipped.
+    Each entry may be ``(column_index, key)`` or ``(column_index, key, label)``
+    where an optional label overrides the catalog's default display name."""
+    categories: list[CategoryColumn] = []
+    for entry in selected_keys:
+        column_index, key = int(entry[0]), entry[1]
+        if not key:
+            continue
+        label = str(entry[2]) if len(entry) > 2 and entry[2] else ""
+        categories.append(CategoryColumn(column_index=column_index, key=key, label=label))
 
     slug = re.sub(r"[^A-Za-z0-9_]+", "_", Path(docx_path).stem).strip("_") or "template"
     digest = hashlib.md5(str(docx_path).encode("utf-8")).hexdigest()[:6]
@@ -412,5 +606,6 @@ def build_imported_definition(
         data_row_count=detection.data_row_count,
         total_row_is_last=detection.total_row_is_last,
         date_column_index=detection.date_column_index,
-        categories=categories,
+        categories=tuple(categories),
+        group_headers=detection.group_headers or (),
     )

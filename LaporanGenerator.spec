@@ -61,6 +61,9 @@ app = BUNDLE(
     info_plist={
         "NSPrincipalClass": "NSApplication",
         "CFBundleDisplayName": "Laporan Generator",
+        "CFBundleShortVersionString": "2.0.0",
+        "CFBundleVersion": "2.0.0",
+        "NSHumanReadableCopyright": "Instalasi Farmasi RSUD dr. Adhyatma, MPH",
         "NSHighResolutionCapable": True,
     },
 )

@@ -81,13 +81,16 @@ class TemplateImportDialog(QDialog):
         columns_group = QGroupBox("Kolom Tabel Kegiatan")
         columns_layout = QVBoxLayout(columns_group)
 
-        self.columns_table = QTableWidget(0, 3)
-        self.columns_table.setHorizontalHeaderLabels(["Kolom", "Header Deteksi", "Kategori Kegiatan"])
+        self.columns_table = QTableWidget(0, 4)
+        self.columns_table.setHorizontalHeaderLabels(
+            ["Kolom", "Header Deteksi", "Label Tampilan", "Kategori Kegiatan"]
+        )
         self.columns_table.setWordWrap(True)
         header = self.columns_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeToContents)
         header.setSectionResizeMode(1, QHeaderView.Stretch)
-        header.setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.Stretch)
+        header.setSectionResizeMode(3, QHeaderView.ResizeToContents)
         self.columns_table.setColumnWidth(0, 60)
         self.columns_table.verticalHeader().setVisible(False)
         columns_layout.addWidget(self.columns_table)
@@ -148,7 +151,12 @@ class TemplateImportDialog(QDialog):
 
             header_item = QTableWidgetItem(column.header)
             header_item.setToolTip(column.header)
+            header_item.setFlags(header_item.flags() & ~Qt.ItemIsEditable)
             self.columns_table.setItem(row_index, 1, header_item)
+
+            label_item = QTableWidgetItem()
+            label_item.setToolTip("Ubah label jika ingin tampil beda dari nama kategori bawaan")
+            self.columns_table.setItem(row_index, 2, label_item)
 
             category_combo = QComboBox()
             category_combo.setMinimumWidth(180)
@@ -157,26 +165,49 @@ class TemplateImportDialog(QDialog):
             # bekerja sempurna di macOS.
             category_combo.setView(QListView())
             category_combo.addItem(IGNORE_LABEL)
+            category_combo.currentIndexChanged.connect(
+                lambda _index, row=row_index: self._sync_label_for_row(row)
+            )
             for key, info in CATEGORY_CATALOG.items():
                 category_combo.addItem(info.label, key)
                 if key == column.key:
                     category_combo.setCurrentIndex(category_combo.count() - 1)
-            self.columns_table.setCellWidget(row_index, 2, category_combo)
+            self.columns_table.setCellWidget(row_index, 3, category_combo)
+            self._sync_label_for_row(row_index)
 
         summary = f"{len(self._detection.columns)} kolom terdeteksi; periksa pemetaan sebelum menyimpan."
         self.detection_hint.setText(summary)
+
+    def _sync_label_for_row(self, row_index: int) -> None:
+        """Pre-fill the editable label from the chosen category (or the
+        detected header when the column is not mapped yet). The user can then
+        overwrite it to correct any mismatch."""
+        combo = self.columns_table.cellWidget(row_index, 3)
+        if combo is None:
+            return
+        key = combo.currentData()
+        if key:
+            value = CATEGORY_CATALOG[key].label
+        else:
+            header_item = self.columns_table.item(row_index, 1)
+            value = header_item.text() if header_item else ""
+        item = self.columns_table.item(row_index, 2)
+        if item is not None and not item.text():
+            item.setText(value)
 
     def _on_accept(self) -> None:
         if self._docx_path is None or self._detection is None:
             return
 
-        selected_keys: list[tuple[int, str | None]] = []
+        selected_keys: list[tuple[int, str | None, str | None]] = []
         for row_index, column in enumerate(self._detection.columns):
-            combo = self.columns_table.cellWidget(row_index, 2)
+            combo = self.columns_table.cellWidget(row_index, 3)
             if combo is None:
                 continue
             key = combo.currentData()
-            selected_keys.append((column.column_index, key))
+            label_item = self.columns_table.item(row_index, 2)
+            label = label_item.text().strip() if label_item is not None else ""
+            selected_keys.append((column.column_index, key, label or None))
 
         if not any(key for _, key in selected_keys):
             QMessageBox.warning(

@@ -112,6 +112,27 @@ QGroupBox::title {
     color: #3D5A80;
 }
 
+/* ---------- Template cards (Dashboard) ---------- */
+QFrame#templateCard {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E6EA;
+    border-radius: 12px;
+}
+
+QFrame#templateCard:hover {
+    border: 1px solid #3D5A80;
+}
+
+QFrame#templateCardActive {
+    background-color: #FFFFFF;
+    border: 2px solid #3D5A80;
+    border-radius: 12px;
+}
+
+QFrame#templateCardActive:hover {
+    border: 2px solid #EE6C4D;
+}
+
 /* ---------- Buttons ---------- */
 QPushButton {
     background-color: #FFFFFF;

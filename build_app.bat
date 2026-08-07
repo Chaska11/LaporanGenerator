@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 echo ============================================
-echo  Laporan Generator - Windows Build
+echo  Laporan Generator v2.0.0 - Windows Build
 echo ============================================
 
 if not exist ".venv\Scripts\python.exe" (
@@ -34,4 +34,5 @@ if errorlevel 1 (
 echo.
 echo Selesai! Aplikasi berada di: dist\LaporanGenerator\LaporanGenerator.exe
 echo Bagikan seluruh folder dist\LaporanGenerator (zip) ke komputer tujuan.
+echo Template bawaan (3): Laporan Kegiatan Farmasi + Surat Keterangan Tipe 2 & Tipe 3.
 endlocal

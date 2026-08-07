@@ -8,6 +8,12 @@ RESOURCES_DIR="src/resources"
 ICON_ICO="$RESOURCES_DIR/app.ico"
 ICON_ICNS="$RESOURCES_DIR/app.icns"
 
+APP_VERSION="2.0.0"
+
+echo "============================================"
+echo "  Laporan Generator v$APP_VERSION — macOS Build"
+echo "============================================"
+
 # macOS .app bundles need .icns (not .ico). Regenerate it from app.ico
 # whenever the .ico is newer than the existing .icns.
 if [ ! -f "$ICON_ICNS" ] || [ "$ICON_ICO" -nt "$ICON_ICNS" ]; then
@@ -39,3 +45,4 @@ fi
 
 echo
 echo "Selesai. Aplikasi berada di: dist/LaporanGenerator.app"
+echo "Template bawaan (3): Laporan Kegiatan Farmasi + Surat Keterangan Tipe 2 & Tipe 3."

@@ -104,19 +104,23 @@ Workflow:
 
 # Current Progress
 
+## Versi Aplikasi
+
+* **v2.0.0** — nilai versi ditetapkan di `src/utils/constants.py` (`APP_VERSION`) dan ditampilkan pada judul jendela serta metadata bundle macOS.
+
 ## Fitur yang Sudah Selesai
 
 Seluruh fitur inti aplikasi telah diimplementasikan dan diuji.
 
 * **Application Shell** — MainWindow, Sidebar Navigation, Status Bar, QStackedWidget (halaman: Dashboard, Settings, Input, Activity, Preview).
-* **Dashboard** — ringkasan data master, langkah penggunaan, dan tombol pintas.
-* **Settings** — data master pegawai, penandatangan, hari libur, dan cuti (dengan dedupe tanggal); default folder output.
+* **Dashboard** — kartu template (pratinjau header tabel, indikator AKTIF), ringkasan data master, dan langkah penggunaan.
+* **Settings** — data master pegawai, penandatangan, hari libur, dan cuti (dengan dedupe tanggal); default folder output; **sel master dapat diedit langsung** (double-click).
 * **Input** — pemilihan periode (bulan/tahun/triwulan), penandatangan, pegawai yang direkap, nomor surat & tanggal TTD, folder output, dan pemilihan template laporan.
 * **Activity** — kalender bulanan otomatis; isi jumlah kegiatan harian per kategori; baris libur/cuti ditandai (merge + warna); baris TOTAL live; validasi input (hanya bilangan bulat).
 * **Preview** — preview HTML dan PDF; generate DOCX/PDF berjalan asinkron (worker thread) agar UI tetap responsif.
 * **DOCX Generator** — placeholder `${bulan}`, `${nama_pegawai}`, dll. diisi otomatis; placeholder `${nomor_naskah}` dan `${ttd_pengirim}` dibiarkan untuk proses penomoran & TTE di SRIKANDI.
 * **PDF Generator** — konversi via LibreOffice headless.
-* **Multi-Template** — dukungan template laporan berbeda: pemilihan template di Dashboard & Input, impor template `.docx` kustom (deteksi otomatis tabel/layout + dialog pemetaan kolom kategori).
+* **Multi-Template** — 3 template bawaan (Laporan Kegiatan Farmasi, Surat Keterangan Tipe 2, Surat Keterangan Tipe 3); pemilihan via kartu di Dashboard; impor template `.docx` kustom (deteksi otomatis tabel/layout + header grup + dialog pemetaan kolom kategori dengan **label tampilan yang dapat diedit**).
 
 ## Commit Terakhir
 

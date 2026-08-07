@@ -1,5 +1,7 @@
 # Laporan Generator
 
+> **Versi 2.0.0** — Dashboard memakai kartu template, master data dapat diedit langsung, dan import template kini menangkap susunan kolom + label kustom dengan lebih rapi.
+
 Aplikasi desktop untuk mengotomatisasi pembuatan **Laporan Kegiatan Bulanan Farmasi** yang sebelumnya dibuat secara manual di Microsoft Word.
 
 Aplikasi menyediakan input data (pegawai, penandatangan, hari libur, cuti, dan aktivitas harian), lalu menghasilkan dokumen **DOCX** dan **PDF** secara otomatis dari template Word resmi.
@@ -10,13 +12,14 @@ Dokumen siap diunggah ke aplikasi **SRIKANDI** untuk proses penomoran surat dan 
 
 ## Fitur Utama
 
-- **Dashboard** — ringkasan data master dan langkah penggunaan aplikasi.
+- **Dashboard** — ringkasan data master, langkah penggunaan, dan **kartu template** (pratinjau header tabel) yang bisa dipilih/di-klik.
 - **Settings** — kelola data master:
   - Pegawai (nama, NIP, pangkat, golongan, jabatan)
   - Penandatangan (nama, jabatan, pangkat, NIP)
   - Hari libur nasional/regional (dengan pemilihan tanggal fleksibel)
   - Cuti pegawai
   - Folder output default
+  - Sel master **bisa diedit langsung** (double-click) untuk mengoreksi nama/jabatan yang keliru.
 - **Input** — pilih periode laporan:
   - Bulan, tahun, dan triwulan (otomatis)
   - Nomor surat dan tanggal tanda tangan
@@ -33,8 +36,10 @@ Dokumen siap diunggah ke aplikasi **SRIKANDI** untuk proses penomoran surat dan 
   - Generate **DOCX** dan **PDF** tanpa membekukan aplikasi (berjalan asinkron)
   - Tombol "Buka Dokumen" untuk membuka hasil di aplikasi default
 - **Multi-Template** — dukungan lebih dari satu template laporan:
-  - Pilih template di halaman **Dashboard** atau **Input**
-  - Impor template `.docx` kustom: kolom tabel terdeteksi otomatis dan pemetaan kolom → kategori direview sebelum disimpan
+  - **Tiga template bawaan**: Laporan Kegiatan Farmasi (default), Surat Keterangan Tipe 2 (8 kolom), dan Surat Keterangan Tipe 3 (5 kolom).
+  - Pilih template di halaman **Dashboard** (kartu) atau **Input**
+  - Impor template `.docx` kustom: tabel, kolom tanggal, baris data, dan **header grup** terdeteksi otomatis
+  - Dialog import menyediakan **label kolom yang dapat diedit** (double-click) bila pemetaan tidak sesuai, plus pemetaan kolom → kategori
   - Setiap template dapat memiliki kolom kategori berbeda
 
 ---
@@ -175,11 +180,12 @@ Isi data pegawai, penandatangan, hari libur, dan cuti. Data ini dipakai untuk me
 
 Setiap template laporan bisa memiliki **kop surat** dan **kolom kategori kegiatan** yang berbeda.
 
-- **Memilih template**: gunakan dropdown di halaman Dashboard atau Input. Pilihan tersimpan dan dipakai di seluruh aplikasi (UI Activity, preview, dan hasil DOCX/PDF mengikuti template yang aktif).
+- **Template bawaan** (3): Laporan Kegiatan Farmasi (default, 6 kolom), Surat Keterangan Tipe 2 (8 kolom), dan Surat Keterangan Tipe 3 (5 kolom). Ketiganya sudah dibundel dan tinggal dipilih.
+- **Memilih template**: klik **kartu template** di halaman Dashboard (ada pratinjau header tabel + indikator "AKTIF"), atau pilih lewat dropdown di halaman Input. Pilihan tersimpan dan dipakai di seluruh aplikasi (UI Activity, preview, dan hasil DOCX/PDF mengikuti template yang aktif).
 - **Mengimpor template kustom**: klik **Impor Template…** di Dashboard, pilih file `.docx`, lalu:
-  1. Aplikasi mendeteksi otomatis tabel kegiatan, kolom tanggal, dan jumlah baris data.
-  2. Muncul dialog untuk meninjau/menetapkan setiap kolom ke kategori kegiatan (atau "Jangan diimpor").
-  3. Template disimpan, diaktifkan, dan langsung tersedia di dropdown.
+  1. Aplikasi mendeteksi otomatis tabel kegiatan, kolom tanggal, baris data, dan header grup.
+  2. Muncul dialog untuk meninjau setiap kolom: pilih kategori kegiatan (atau "Jangan diimpor") dan **ubah "Label Tampilan"** bila nama hasil deteksi kurang pas.
+  3. Template disimpan, diaktifkan, dan langsung tersedia sebagai kartu di Dashboard.
 - Template impor disimpan berdasarkan path file; file `.docx` tersebut jangan dipindahkan/dihapus setelah impor.
 
 ---
