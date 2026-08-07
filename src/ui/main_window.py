@@ -142,7 +142,7 @@ class MainWindow(QMainWindow):
         brand.setObjectName("sidebarBrand")
         sidebar_layout.addWidget(brand)
 
-        brand_sub = QLabel("Farmasi")
+        brand_sub = QLabel(f"Farmasi version {APP_VERSION}")
         brand_sub.setObjectName("sidebarSub")
         sidebar_layout.addWidget(brand_sub)
 

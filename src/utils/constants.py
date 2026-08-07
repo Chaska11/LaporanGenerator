@@ -1,7 +1,7 @@
 """Shared application constants (single source of truth)."""
 
 APP_NAME = "Laporan Generator"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.1.0"
 
 MONTHS = (
     "Januari",

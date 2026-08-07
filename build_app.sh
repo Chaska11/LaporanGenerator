@@ -8,7 +8,7 @@ RESOURCES_DIR="src/resources"
 ICON_ICO="$RESOURCES_DIR/app.ico"
 ICON_ICNS="$RESOURCES_DIR/app.icns"
 
-APP_VERSION="2.0.0"
+APP_VERSION="2.1.0"
 
 echo "============================================"
 echo "  Laporan Generator v$APP_VERSION — macOS Build"

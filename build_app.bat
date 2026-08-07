@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 echo ============================================
-echo  Laporan Generator v2.0.0 - Windows Build
+echo  Laporan Generator v2.1.0 - Windows Build
 echo ============================================
 
 if not exist ".venv\Scripts\python.exe" (
