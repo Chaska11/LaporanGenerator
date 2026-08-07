@@ -61,3 +61,29 @@ def test_browse_cancel_keeps_ok_disabled(qapp, db, monkeypatch):
     assert dialog._docx_path is None
     assert not dialog.buttons.button(QDialogButtonBox.Ok).isEnabled()
     dialog.close()
+
+
+def test_accept_registers_active_template_with_categories(qapp, db, tmp_path, monkeypatch):
+    template_path = tmp_path / "laporan.docx"
+    _synthetic_template(template_path)
+
+    monkeypatch.setattr(
+        "ui.template_import_dialog.QFileDialog.getOpenFileName",
+        lambda *args, **kwargs: (str(template_path), ""),
+    )
+
+    registry = TemplateRegistry(AppSettingsRepository())
+    dialog = TemplateImportDialog(registry)
+    dialog._browse()
+
+    assert dialog.columns_table.rowCount() == 2
+    # Each detected column is pre-mapped to its detected category, so OK is valid.
+    dialog.buttons.button(QDialogButtonBox.Ok).click()
+    dialog.close()
+
+    imported = [d for d in registry.all() if d.id.startswith("imported_")]
+    assert len(imported) == 1
+    assert registry.get_active().id == imported[0].id
+    # Imported card content: labels from the chosen categories.
+    assert imported[0].categories[0].label in ("Resep Individual", "UDD")
+    assert imported[0].categories[1].label in ("Resep Individual", "UDD")

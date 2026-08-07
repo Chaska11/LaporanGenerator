@@ -9,6 +9,7 @@ from one source of truth instead of hardcoded column indices.
 import hashlib
 import json
 import re
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -397,6 +398,47 @@ class TemplateRegistry:
         imported.append(definition)
         data = [_definition_to_dict(item) for item in imported]
         self._settings.set(IMPORTED_TEMPLATES_KEY, json.dumps(data, ensure_ascii=False))
+
+    def duplicate(self, definition: TemplateDefinition, new_name: str = "") -> TemplateDefinition:
+        """Create an editable copy of a template (built-in or imported).
+
+        The source .docx is copied next to the original (with a " - Salinan"
+        suffix) so the copy can be modified/deleted independently. The new
+        definition is saved as an imported template but is NOT activated.
+        """
+        source = Path(definition.template_path)
+        if not source.exists():
+            raise TemplateImportError("File sumber template tidak ditemukan.")
+
+        target = source.with_name(f"{source.stem} - Salinan{source.suffix}")
+        counter = 2
+        while target.exists():
+            target = source.with_name(f"{source.stem} - Salinan {counter}{source.suffix}")
+            counter += 1
+        shutil.copy2(source, target)
+
+        slug = re.sub(r"[^A-Za-z0-9_]+", "_", target.stem).strip("_") or "template"
+        digest = hashlib.md5(str(target).encode("utf-8")).hexdigest()[:6]
+
+        copied = TemplateDefinition(
+            id=f"imported_{slug}_{digest}",
+            name=new_name.strip() or f"Salinan {definition.name}",
+            template_path=target,
+            output_prefix=definition.output_prefix or slug,
+            table_index=definition.table_index,
+            header_row_count=definition.header_row_count,
+            data_row_count=definition.data_row_count,
+            total_row_is_last=definition.total_row_is_last,
+            date_column_index=definition.date_column_index,
+            categories=definition.categories,
+            group_headers=definition.group_headers,
+            kop=definition.kop,
+            kop_sub=definition.kop_sub,
+            font_family=definition.font_family,
+            description=definition.description,
+        )
+        self.save_imported(copied)
+        return copied
 
     def delete_imported(self, template_id: str) -> None:
         imported = [item for item in self.load_imported() if item.id != template_id]

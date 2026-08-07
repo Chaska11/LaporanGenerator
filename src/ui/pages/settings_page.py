@@ -1,11 +1,9 @@
-from datetime import date as date_type
-from datetime import timedelta
+from pathlib import Path
+import shutil
 
-from PySide6.QtCore import Qt, QDate, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QDateEdit,
-    QDialog,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -22,36 +20,31 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from database.db import transaction
 from models.employee import Employee
-from models.holiday import Holiday
-from models.leave import Leave
 from models.signer import Signer
+from database.db import transaction
 from services.app_settings_repository import AppSettingsRepository
 from services.employee_repository import EmployeeRepository
-from services.holiday_repository import HolidayRepository
-from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
-from ui.multi_date_dialog import MultiDateDialog
+from services.template_registry import BUILTIN_TEMPLATES, TemplateImportError, TemplateRegistry
 from ui.widgets.auto_height_table import AutoHeightTable
 from ui.widgets.page_header import PageHeader
-
-DATE_COLUMN_INDEX = 0
-LABEL_COLUMN_INDEX = 1
 
 EMPLOYEE_COLUMNS = ("Nama", "NIP", "Pangkat", "Golongan", "Jabatan")
 SIGNER_COLUMNS = ("Nama", "Jabatan", "Pangkat", "NIP")
 
+TEMPLATE_COLUMNS = ("Nama", "Jenis", "Status")
+
 
 class SettingsPage(QWidget):
     settings_saved = Signal()
+    templates_changed = Signal()
+    delete_template_requested = Signal(str)
 
     def __init__(
         self,
         employee_repository: EmployeeRepository,
         signer_repository: SignerRepository,
-        holiday_repository: HolidayRepository,
-        leave_repository: LeaveRepository,
         app_settings_repository: AppSettingsRepository,
         parent: QWidget | None = None,
     ) -> None:
@@ -59,9 +52,8 @@ class SettingsPage(QWidget):
 
         self.employee_repository = employee_repository
         self.signer_repository = signer_repository
-        self.holiday_repository = holiday_repository
-        self.leave_repository = leave_repository
         self.app_settings_repository = app_settings_repository
+        self.template_registry = TemplateRegistry(app_settings_repository)
         self._dirty = False
 
         outer_layout = QVBoxLayout(self)
@@ -74,12 +66,13 @@ class SettingsPage(QWidget):
         content = QWidget()
         layout = QVBoxLayout(content)
 
-        layout.addWidget(PageHeader("Settings", "Kelola data master: pegawai, penandatangan, hari libur, cuti, dan folder output."))
+        layout.addWidget(
+            PageHeader("Settings", "Kelola data master: pegawai, penandatangan, template, dan folder output.")
+        )
 
         layout.addWidget(self._create_employee_master_group())
         layout.addWidget(self._create_signer_master_group())
-        layout.addWidget(self._create_holiday_group())
-        layout.addWidget(self._create_leave_group())
+        layout.addWidget(self._create_template_management_group())
         layout.addWidget(self._create_default_output_group())
 
         layout.addStretch()
@@ -190,87 +183,33 @@ class SettingsPage(QWidget):
             item.setToolTip(value)
             table.setItem(row, column, item)
 
-    def _create_holiday_group(self) -> QGroupBox:
-        group_box = QGroupBox("Hari Libur")
+    def _create_template_management_group(self) -> QGroupBox:
+        group_box = QGroupBox("Pengelolaan Template")
 
         layout = QVBoxLayout(group_box)
 
-        self.holiday_start_date_edit = QDateEdit()
-        self.holiday_start_date_edit.setCalendarPopup(True)
-        self.holiday_start_date_edit.setDate(QDate.currentDate())
+        self.template_table = AutoHeightTable()
+        self.template_table.setColumnCount(len(TEMPLATE_COLUMNS))
+        self.template_table.setHorizontalHeaderLabels(TEMPLATE_COLUMNS)
+        self._style_table(self.template_table)
+        self.template_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+        self.template_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.template_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        layout.addWidget(self.template_table)
 
-        self.holiday_end_date_edit = QDateEdit()
-        self.holiday_end_date_edit.setCalendarPopup(True)
-        self.holiday_end_date_edit.setDate(QDate.currentDate())
+        self.copy_template_button = QPushButton("Salin")
+        self.copy_template_button.setToolTip("Membuat salinan template yang bisa diubah/dihapus secara terpisah")
+        self.extract_template_button = QPushButton("Ekstrak .docx…")
+        self.extract_template_button.setToolTip("Menyimpan salinan file .docx sumber template ke folder lain")
+        self.delete_template_button = QPushButton("Hapus")
+        self.delete_template_button.setToolTip("Menghapus template impor beserta file .docx sumbernya")
 
-        self.holiday_name_edit = QLineEdit()
-        self.holiday_name_edit.setPlaceholderText("Contoh: Libur Nasional")
-
-        self.add_holiday_button = QPushButton("Tambah")
-        self.pick_holiday_dates_button = QPushButton("Pilih Tanggal")
-        self.remove_holiday_button = QPushButton("Hapus Terpilih")
-        self.reset_holidays_button = QPushButton("Reset")
-
-        input_row = QHBoxLayout()
-        input_row.addWidget(QLabel("Dari"))
-        input_row.addWidget(self.holiday_start_date_edit)
-        input_row.addWidget(QLabel("Sampai"))
-        input_row.addWidget(self.holiday_end_date_edit)
-        input_row.addWidget(self.holiday_name_edit)
-        input_row.addWidget(self.add_holiday_button)
-        input_row.addWidget(self.pick_holiday_dates_button)
-        layout.addLayout(input_row)
-
-        self.holiday_table = self._create_entry_table()
-        layout.addWidget(self.holiday_table)
-
-        holiday_buttons_row = QHBoxLayout()
-        holiday_buttons_row.addWidget(self.remove_holiday_button)
-        holiday_buttons_row.addStretch()
-        holiday_buttons_row.addWidget(self.reset_holidays_button)
-        layout.addLayout(holiday_buttons_row)
-
-        return group_box
-
-    def _create_leave_group(self) -> QGroupBox:
-        group_box = QGroupBox("Cuti")
-
-        layout = QVBoxLayout(group_box)
-
-        self.leave_start_date_edit = QDateEdit()
-        self.leave_start_date_edit.setCalendarPopup(True)
-        self.leave_start_date_edit.setDate(QDate.currentDate())
-
-        self.leave_end_date_edit = QDateEdit()
-        self.leave_end_date_edit.setCalendarPopup(True)
-        self.leave_end_date_edit.setDate(QDate.currentDate())
-
-        self.leave_type_edit = QLineEdit()
-        self.leave_type_edit.setPlaceholderText("Contoh: Cuti, Sakit, Dinas Luar")
-
-        self.add_leave_button = QPushButton("Tambah")
-        self.pick_leave_dates_button = QPushButton("Pilih Tanggal")
-        self.remove_leave_button = QPushButton("Hapus Terpilih")
-        self.reset_leaves_button = QPushButton("Reset")
-
-        input_row = QHBoxLayout()
-        input_row.addWidget(QLabel("Dari"))
-        input_row.addWidget(self.leave_start_date_edit)
-        input_row.addWidget(QLabel("Sampai"))
-        input_row.addWidget(self.leave_end_date_edit)
-        input_row.addWidget(self.leave_type_edit)
-        input_row.addWidget(self.add_leave_button)
-        input_row.addWidget(self.pick_leave_dates_button)
-        layout.addLayout(input_row)
-
-        self.leave_table = self._create_entry_table()
-        layout.addWidget(self.leave_table)
-
-        leave_buttons_row = QHBoxLayout()
-        leave_buttons_row.addWidget(self.remove_leave_button)
-        leave_buttons_row.addStretch()
-        leave_buttons_row.addWidget(self.reset_leaves_button)
-        layout.addLayout(leave_buttons_row)
+        button_row = QHBoxLayout()
+        button_row.addWidget(self.copy_template_button)
+        button_row.addWidget(self.extract_template_button)
+        button_row.addWidget(self.delete_template_button)
+        button_row.addStretch()
+        layout.addLayout(button_row)
 
         return group_box
 
@@ -293,15 +232,6 @@ class SettingsPage(QWidget):
             | QAbstractItemView.EditKeyPressed
             | QAbstractItemView.AnyKeyPressed
         )
-
-    def _create_entry_table(self) -> AutoHeightTable:
-        table = AutoHeightTable()
-        table.setColumnCount(2)
-        table.setHorizontalHeaderLabels(("Tanggal", "Keterangan"))
-        self._style_table(table)
-        table.horizontalHeader().setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.ResizeToContents)
-        table.horizontalHeader().setSectionResizeMode(LABEL_COLUMN_INDEX, QHeaderView.Stretch)
-        return table
 
     def _create_default_output_group(self) -> QGroupBox:
         group_box = QGroupBox("Lokasi Default Output")
@@ -348,15 +278,11 @@ class SettingsPage(QWidget):
         self.remove_signer_button.clicked.connect(lambda: self._remove_selected_row(self.signer_table))
         self.employee_table.itemChanged.connect(self._on_master_item_changed)
         self.signer_table.itemChanged.connect(self._on_master_item_changed)
-        self.add_holiday_button.clicked.connect(self._add_holiday)
-        self.pick_holiday_dates_button.clicked.connect(self._pick_holiday_dates)
-        self.remove_holiday_button.clicked.connect(lambda: self._remove_selected_row(self.holiday_table))
-        self.reset_holidays_button.clicked.connect(self._reset_holidays)
-        self.add_leave_button.clicked.connect(self._add_leave)
-        self.pick_leave_dates_button.clicked.connect(self._pick_leave_dates)
-        self.remove_leave_button.clicked.connect(lambda: self._remove_selected_row(self.leave_table))
-        self.reset_leaves_button.clicked.connect(self._reset_leaves)
         self.save_settings_button.clicked.connect(self._on_save_settings)
+        self.copy_template_button.clicked.connect(self._copy_template)
+        self.extract_template_button.clicked.connect(self._extract_template)
+        self.delete_template_button.clicked.connect(self._request_delete_template)
+        self.template_table.currentCellChanged.connect(lambda *_: self._update_template_button_state())
 
     def _load_data(self) -> None:
         self._loading_master_data = True
@@ -372,17 +298,101 @@ class SettingsPage(QWidget):
                 (signer.name, signer.position, signer.rank, signer.nip),
             )
 
-        for holiday in self.holiday_repository.get_all():
-            self._add_entry_row(self.holiday_table, holiday.date, holiday.name)
-
-        for leave in self.leave_repository.get_all():
-            self._add_entry_row(self.leave_table, leave.date, leave.leave_type)
-
         default_folder = self.app_settings_repository.get_default_output_folder()
         if default_folder:
             self.default_folder_edit.setText(default_folder)
             self.default_folder_edit.setCursorPosition(0)
         self._loading_master_data = False
+
+        self.refresh_templates()
+
+    def refresh_templates(self) -> None:
+        """Reload the template table from the registry (also used to sync
+        after a template is copied/deleted from another page)."""
+        active_id = self.template_registry.get_active().id
+        self.template_table.setRowCount(0)
+
+        for template in self.template_registry.all():
+            row = self.template_table.rowCount()
+            self.template_table.insertRow(row)
+
+            name_item = QTableWidgetItem(template.name)
+            name_item.setData(Qt.UserRole, template.id)
+            name_item.setToolTip(template.name)
+
+            is_builtin = template.id in {builtin.id for builtin in BUILTIN_TEMPLATES}
+            kind_item = QTableWidgetItem("Bawaan" if is_builtin else "Impor")
+            status_item = QTableWidgetItem("Aktif" if template.id == active_id else "")
+
+            self.template_table.setItem(row, 0, name_item)
+            self.template_table.setItem(row, 1, kind_item)
+            self.template_table.setItem(row, 2, status_item)
+
+        self._update_template_button_state()
+
+    def _selected_template_id(self) -> str:
+        row = self.template_table.currentRow()
+        if row < 0:
+            return ""
+        item = self.template_table.item(row, 0)
+        return item.data(Qt.UserRole) if item else ""
+
+    def _update_template_button_state(self) -> None:
+        template_id = self._selected_template_id()
+        template = self.template_registry.get(template_id) if template_id else None
+
+        self.copy_template_button.setEnabled(template is not None)
+        self.extract_template_button.setEnabled(template is not None)
+        self.delete_template_button.setEnabled(
+            template is not None and template.id not in {builtin.id for builtin in BUILTIN_TEMPLATES}
+        )
+
+    def _copy_template(self) -> None:
+        template_id = self._selected_template_id()
+        template = self.template_registry.get(template_id) if template_id else None
+        if template is None:
+            return
+
+        try:
+            self.template_registry.duplicate(template)
+        except TemplateImportError as error:
+            QMessageBox.warning(self, "Salin Template Gagal", str(error))
+            return
+
+        self.refresh_templates()
+        self.templates_changed.emit()
+
+    def _extract_template(self) -> None:
+        template_id = self._selected_template_id()
+        template = self.template_registry.get(template_id) if template_id else None
+        if template is None:
+            return
+
+        target_dir = QFileDialog.getExistingDirectory(self, "Pilih Folder Tujuan")
+        if not target_dir:
+            return
+
+        source = Path(template.template_path)
+        if not source.exists():
+            QMessageBox.warning(self, "Ekstrak Gagal", "File .docx sumber template tidak ditemukan.")
+            return
+
+        try:
+            shutil.copy2(source, Path(target_dir) / source.name)
+        except OSError as error:
+            QMessageBox.warning(self, "Ekstrak Gagal", f"Tidak dapat menyalin file.\n\n{error}")
+            return
+
+        QMessageBox.information(
+            self,
+            "Ekstrak Berhasil",
+            f"File .docx disalin ke:\n{target_dir}",
+        )
+
+    def _request_delete_template(self) -> None:
+        template_id = self._selected_template_id()
+        if template_id:
+            self.delete_template_requested.emit(template_id)
 
     def _on_master_item_changed(self, item) -> None:
         # itemChanged also fires while the master rows are being (re)populated;
@@ -396,8 +406,6 @@ class SettingsPage(QWidget):
             with transaction() as session:
                 self.employee_repository.replace_all(self.get_employees(), session)
                 self.signer_repository.replace_all(self.get_signers(), session)
-                self.holiday_repository.replace_all(self.get_holidays(), session)
-                self.leave_repository.replace_all(self.get_leaves(), session)
                 self.app_settings_repository.set_default_output_folder(self.default_folder_edit.text(), session)
         except Exception as error:
             QMessageBox.critical(self, "Gagal Menyimpan", f"Pengaturan tidak dapat disimpan.\n\n{error}")
@@ -503,126 +511,6 @@ class SettingsPage(QWidget):
 
         self._mark_dirty()
 
-    def _add_holiday(self) -> None:
-        name = self.holiday_name_edit.text()
-
-        if not name:
-            return
-
-        self._add_entry_range(
-            self.holiday_table,
-            self.holiday_start_date_edit.date().toPython(),
-            self.holiday_end_date_edit.date().toPython(),
-            name,
-        )
-        self.holiday_name_edit.clear()
-        self._mark_dirty()
-
-    def _add_leave(self) -> None:
-        leave_type = self.leave_type_edit.text()
-
-        if not leave_type:
-            return
-
-        self._add_entry_range(
-            self.leave_table,
-            self.leave_start_date_edit.date().toPython(),
-            self.leave_end_date_edit.date().toPython(),
-            leave_type,
-        )
-        self.leave_type_edit.clear()
-        self._mark_dirty()
-
-    def _reset_holidays(self) -> None:
-        self._reset_entries(self.holiday_table, "Hari Libur")
-
-    def _reset_leaves(self) -> None:
-        self._reset_entries(self.leave_table, "Cuti")
-
-    def _reset_entries(self, table: QTableWidget, section_name: str) -> None:
-        if table.rowCount() == 0:
-            return
-
-        answer = QMessageBox.question(
-            self,
-            "Reset",
-            f"Hapus semua data {section_name}? Perubahan hanya berlaku setelah ditekan Simpan Pengaturan.",
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No,
-        )
-        if answer == QMessageBox.Yes:
-            table.setRowCount(0)
-            self._mark_dirty()
-
-    def _add_entry_range(
-        self,
-        table: QTableWidget,
-        start_date: date_type,
-        end_date: date_type,
-        label: str,
-    ) -> None:
-        # Adds one row per date in [start_date, end_date] with the same
-        # label, so a multi-day holiday/leave can be entered in one go
-        # instead of adding each date separately.
-        if end_date < start_date:
-            start_date, end_date = end_date, start_date
-
-        current_date = start_date
-        while current_date <= end_date:
-            self._add_entry_row(table, current_date, label)
-            current_date += timedelta(days=1)
-
-    def _pick_holiday_dates(self) -> None:
-        name = self.holiday_name_edit.text()
-
-        if not name:
-            return
-
-        reference_date = self.holiday_start_date_edit.date().toPython()
-        dialog = MultiDateDialog(reference_date.year, reference_date.month, self)
-
-        if dialog.exec() == QDialog.Accepted:
-            for entry_date in dialog.selected_dates():
-                self._add_entry_row(self.holiday_table, entry_date, name)
-            self.holiday_name_edit.clear()
-            self._mark_dirty()
-
-    def _pick_leave_dates(self) -> None:
-        leave_type = self.leave_type_edit.text()
-
-        if not leave_type:
-            return
-
-        reference_date = self.leave_start_date_edit.date().toPython()
-        dialog = MultiDateDialog(reference_date.year, reference_date.month, self)
-
-        if dialog.exec() == QDialog.Accepted:
-            for entry_date in dialog.selected_dates():
-                self._add_entry_row(self.leave_table, entry_date, leave_type)
-            self.leave_type_edit.clear()
-            self._mark_dirty()
-
-    def _add_entry_row(self, table: QTableWidget, entry_date: date_type, label: str) -> None:
-        # Skip dates already present so a date can never be entered twice
-        # (mirrors the UNIQUE constraint on the Holiday/Leave tables).
-        for row in range(table.rowCount()):
-            if table.item(row, DATE_COLUMN_INDEX).data(Qt.UserRole) == entry_date:
-                return
-
-        row = table.rowCount()
-        table.insertRow(row)
-
-        date_item = QTableWidgetItem(entry_date.strftime("%d-%m-%Y"))
-        date_item.setData(Qt.UserRole, entry_date)
-        date_item.setFlags(date_item.flags() & ~Qt.ItemIsEditable)
-
-        label_item = QTableWidgetItem(label)
-        label_item.setFlags(label_item.flags() & ~Qt.ItemIsEditable)
-        label_item.setToolTip(label)
-
-        table.setItem(row, DATE_COLUMN_INDEX, date_item)
-        table.setItem(row, LABEL_COLUMN_INDEX, label_item)
-
     def _remove_selected_row(self, table: QTableWidget) -> None:
         row = table.currentRow()
 
@@ -651,22 +539,4 @@ class SettingsPage(QWidget):
                 nip=self.signer_table.item(row, 3).text(),
             )
             for row in range(self.signer_table.rowCount())
-        ]
-
-    def get_holidays(self) -> list[Holiday]:
-        return [
-            Holiday(
-                date=self.holiday_table.item(row, DATE_COLUMN_INDEX).data(Qt.UserRole),
-                name=self.holiday_table.item(row, LABEL_COLUMN_INDEX).text(),
-            )
-            for row in range(self.holiday_table.rowCount())
-        ]
-
-    def get_leaves(self) -> list[Leave]:
-        return [
-            Leave(
-                date=self.leave_table.item(row, DATE_COLUMN_INDEX).data(Qt.UserRole),
-                leave_type=self.leave_table.item(row, LABEL_COLUMN_INDEX).text(),
-            )
-            for row in range(self.leave_table.rowCount())
         ]

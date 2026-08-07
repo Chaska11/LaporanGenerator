@@ -91,8 +91,6 @@ class MainWindow(QMainWindow):
         self.settings_page = SettingsPage(
             self.employee_repository,
             self.signer_repository,
-            self.holiday_repository,
-            self.leave_repository,
             self.app_settings_repository,
         )
         self.input_page = InputPage(
@@ -193,7 +191,8 @@ class MainWindow(QMainWindow):
         self.dashboard_page.template_changed.connect(self._on_template_changed)
         self.dashboard_page.import_template_requested.connect(self._import_template)
         self.dashboard_page.delete_template_requested.connect(self._delete_template)
-        self.input_page.delete_template_requested.connect(self._delete_template)
+        self.settings_page.delete_template_requested.connect(self._delete_template)
+        self.settings_page.templates_changed.connect(self._on_templates_changed)
 
     def _on_activity_generated(self, records: list, template) -> None:
         self.activity_page.load_records(records, template)
@@ -202,6 +201,12 @@ class MainWindow(QMainWindow):
         self.template_registry.set_active(template_id)
         template = self.template_registry.get_active()
         self.report_state.template = template
+        self.settings_page.refresh_templates()
+        self.input_page.sync_template_selection()
+        self.input_page.sync_activity_page()
+
+    def _on_templates_changed(self) -> None:
+        self.dashboard_page.refresh_summary()
         self.input_page.sync_template_selection()
         self.input_page.sync_activity_page()
 
@@ -215,6 +220,7 @@ class MainWindow(QMainWindow):
             return
         self.report_state.template = self.template_registry.get_active()
         self.dashboard_page.refresh_summary()
+        self.settings_page.refresh_templates()
         self.input_page.sync_template_selection()
 
     def _delete_template(self, template_id: str) -> None:
@@ -245,6 +251,7 @@ class MainWindow(QMainWindow):
 
         self.report_state.template = self.template_registry.get_active()
         self.dashboard_page.refresh_summary()
+        self.settings_page.refresh_templates()
         self.input_page.sync_template_selection()
         self.input_page.sync_activity_page()
         self.preview_page.refresh_preview()

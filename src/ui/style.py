@@ -133,6 +133,12 @@ QFrame#templateCardActive:hover {
     border: 2px solid #EE6C4D;
 }
 
+QFrame#templatePreview {
+    background-color: #E8EEF5;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+}
+
 /* ---------- Buttons ---------- */
 QPushButton {
     background-color: #FFFFFF;

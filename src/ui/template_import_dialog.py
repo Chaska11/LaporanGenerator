@@ -209,7 +209,7 @@ class TemplateImportDialog(QDialog):
             label = label_item.text().strip() if label_item is not None else ""
             selected_keys.append((column.column_index, key, label or None))
 
-        if not any(key for _, key in selected_keys):
+        if not any(key for _, key, _ in selected_keys):
             QMessageBox.warning(
                 self,
                 "Tidak Ada Kolom Dipilih",

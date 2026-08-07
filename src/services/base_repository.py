@@ -37,3 +37,30 @@ class BaseRepository:
     def _replace_all(self, session: Session, records: list) -> None:
         session.execute(delete(self.model))
         session.add_all(records)
+
+    def add(self, record, session: Session | None = None) -> None:
+        """Insert a single record, skipping a duplicate ``date`` if present."""
+        if session is None:
+            with db.get_session() as session:
+                self._add(session, record)
+                session.commit()
+        else:
+            self._add(session, record)
+
+    def _add(self, session: Session, record) -> None:
+        exists = session.scalar(select(self.model).where(self.model.date == record.date))
+        if exists is None:
+            session.add(record)
+
+    def delete_by_date(self, date_value, session: Session | None = None) -> None:
+        """Delete every row matching ``date_value`` (auto-save for the
+        month-scoped entry tables on the Input page)."""
+        if session is None:
+            with db.get_session() as session:
+                self._delete_by_date(session, date_value)
+                session.commit()
+        else:
+            self._delete_by_date(session, date_value)
+
+    def _delete_by_date(self, session: Session, date_value) -> None:
+        session.execute(delete(self.model).where(self.model.date == date_value))

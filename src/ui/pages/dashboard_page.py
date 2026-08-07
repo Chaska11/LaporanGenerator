@@ -1,5 +1,3 @@
-import html as html_module
-
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
@@ -9,6 +7,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -26,59 +25,23 @@ from services.template_registry import (
 from ui.widgets.page_header import PageHeader
 
 WORKFLOW_STEPS = (
-    "1. Atur data master (Pegawai, Penandatangan, Hari Libur, Cuti) di halaman Settings.",
-    "2. Pilih bulan, tahun, dan data laporan di halaman Input.",
+    "1. Atur data master (Pegawai, Penandatangan) dan template di halaman Settings.",
+    "2. Isi libur/cuti serta data laporan untuk bulan terpilih di halaman Input.",
     "3. Isi jumlah kegiatan harian di halaman Activity.",
     "4. Tinjau lalu buat dokumen DOCX/PDF di halaman Preview.",
 )
 
 
-def _esc(value: str) -> str:
-    return html_module.escape(value or "")
-
-
-def _template_header_html(template: TemplateDefinition) -> str:
-    """Compact structural preview: kop + group headers + category columns."""
-    kop_line = template.kop[0] if template.kop else "LAPORAN"
-    kop_sub = " - ".join(template.kop[1:]) if len(template.kop) > 1 else ""
-
-    group_chips = []
-    for header, _span in template.group_headers:
-        if header == "TGL":
-            continue
-        group_chips.append(
-            f'<span style="display:inline-block; background:#3D5A80; color:#FFFFFF; '
-            f'border-radius:8px; padding:3px 8px; margin:2px 3px; font-size:9px; '
-            f'font-weight:700; white-space:nowrap;">{_esc(header)}</span>'
-        )
-
-    category_chips = []
-    for column in template.categories:
-        if column.label:
-            label = column.label
-        else:
-            info = CATEGORY_CATALOG.get(column.key)
-            label = info.label if info else "Kolom"
-        category_chips.append(
-            f'<span style="display:inline-block; background:#EDF1F6; color:#22303F; '
-            f'border:1px solid #D6DEE8; border-radius:8px; padding:2px 8px; margin:2px 3px; '
-            f'font-size:9px; white-space:nowrap;">{_esc(label)}</span>'
-        )
-
-    return (
-        "<div style='font-family:Segoe UI, sans-serif;'>"
-        f'<div style="text-align:center; font-size:11px; font-weight:700; color:#22303F;">{_esc(kop_line)}</div>'
-        f'<div style="text-align:center; font-size:9px; color:#7A8694; margin-top:2px;">{_esc(kop_sub)}</div>'
-        '<div style="border-top:1px solid #E2E6EA; margin:8px 0 6px 0;"></div>'
-        f'<div style="line-height:1.5;">{"".join(group_chips) or "&nbsp;"}</div>'
-        f'<div style="line-height:1.6; margin-top:2px;">{"".join(category_chips) or "&nbsp;"}</div>'
-        "</div>"
-    )
+def _category_label(column) -> str:
+    if column.label:
+        return column.label
+    info = CATEGORY_CATALOG.get(column.key)
+    return info.label if info else "Kolom"
 
 
 class TemplateCard(QFrame):
-    """A clickable, modern template card showing name, description, and a
-    compact preview of the template's table headers."""
+    """A clickable, modern template card showing name and a numbered
+    two-column list of its category columns."""
 
     selected = Signal(str)
 
@@ -87,12 +50,12 @@ class TemplateCard(QFrame):
         self._template_id = template.id
         self.setObjectName("templateCardActive" if active else "templateCard")
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumSize(250, 160)
-        self.setMaximumHeight(180)
+        self.setMinimumSize(300, 140)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(6)
+        layout.setSpacing(8)
 
         title_row = QHBoxLayout()
         title_label = QLabel(template.name)
@@ -108,24 +71,94 @@ class TemplateCard(QFrame):
             title_row.addWidget(badge, 0, Qt.AlignTop)
         layout.addLayout(title_row)
 
-        description_label = QLabel(template.description)
-        description_label.setWordWrap(True)
-        description_label.setStyleSheet(
-            "color:#7A8694; font-size:11px; border:none; background:transparent;"
-        )
-        layout.addWidget(description_label)
+        preview_frame = self._build_preview(template)
+        layout.addWidget(preview_frame, 1)
 
-        preview_label = QLabel(_template_header_html(template))
-        preview_label.setWordWrap(True)
-        preview_label.setStyleSheet(
-            "background:#F7F9FB; border:1px solid #E2E6EA; border-radius:8px; padding:8px;"
-        )
-        preview_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        layout.addWidget(preview_label, 1)
+    def _build_preview(self, template: TemplateDefinition) -> QFrame:
+        from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QWidget
+
+        frame = QFrame()
+        frame.setObjectName("templatePreview")
+
+        grid = QGridLayout(frame)
+        grid.setContentsMargins(10, 8, 10, 8)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(2)
+        grid.setAlignment(Qt.AlignTop)
+
+        categories = template.categories
+        total = len(categories)
+        mid = (total + 1) // 2  # Balanced split: left column gets ceil(total / 2)
+
+        for index, col in enumerate(categories, start=1):
+            lbl_text = _category_label(col)
+
+            # Each item: a row widget with number label + text label for perfect alignment
+            row_widget = QWidget()
+            row_widget.setStyleSheet("background:transparent;")
+            row_layout = QHBoxLayout(row_widget)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(4)
+
+            num_label = QLabel(f"{index}.")
+            num_label.setStyleSheet(
+                "font-size:11.5px; font-weight:700; color:#3D5A80; "
+                "border:none; background:transparent;"
+            )
+            num_label.setAlignment(Qt.AlignTop)
+
+            text_label = QLabel(lbl_text)
+            text_label.setWordWrap(True)
+            text_label.setAlignment(Qt.AlignTop)
+            text_label.setStyleSheet(
+                "font-size:11.5px; color:#22303F; border:none; background:transparent;"
+            )
+            text_label.setSizePolicy(text_label.sizePolicy().horizontalPolicy(), QSizePolicy.Preferred)
+
+            row_layout.addWidget(num_label, 0)
+            row_layout.addWidget(text_label, 1)
+
+            if index <= mid:
+                row = index - 1
+                col_idx = 0
+            else:
+                row = index - mid - 1
+                col_idx = 1
+            grid.addWidget(row_widget, row, col_idx)
+
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+
+        return frame
 
     def mousePressEvent(self, event) -> None:
         self.selected.emit(self._template_id)
         super().mousePressEvent(event)
+
+
+class _CardsContainer(QWidget):
+    """QWidget that keeps all TemplateCards at an equal height on resize."""
+
+    def _cards(self) -> list[TemplateCard]:
+        cards: list[TemplateCard] = []
+        layout = self.layout()
+        if layout is None:
+            return cards
+        for i in range(layout.count()):
+            widget = layout.itemAt(i).widget()
+            if isinstance(widget, TemplateCard):
+                cards.append(widget)
+        return cards
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        cards = self._cards()
+        if not cards:
+            return
+        target = max(card.sizeHint().height() for card in cards)
+        for card in cards:
+            if card.height() != target:
+                card.setFixedHeight(target)
 
 
 class DashboardPage(QWidget):
@@ -192,7 +225,7 @@ class DashboardPage(QWidget):
         header_row.addWidget(self.delete_template_button)
         layout.addLayout(header_row)
 
-        self._cards_container = QWidget()
+        self._cards_container = _CardsContainer()
         self._cards_layout = QHBoxLayout(self._cards_container)
         self._cards_layout.setContentsMargins(0, 0, 0, 0)
         self._cards_layout.setSpacing(12)
@@ -200,7 +233,9 @@ class DashboardPage(QWidget):
         cards_scroll = QScrollArea()
         cards_scroll.setWidgetResizable(True)
         cards_scroll.setWidget(self._cards_container)
-        cards_scroll.setFixedHeight(196)
+        cards_scroll.setFixedHeight(210)
+        cards_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        cards_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         layout.addWidget(cards_scroll)
 
         self.import_template_button.clicked.connect(self.import_template_requested.emit)

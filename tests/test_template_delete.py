@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from docx import Document
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox
 
 from services.template_registry import (
@@ -43,26 +44,16 @@ def test_delete_button_state_follows_selected_template(qapp, db, tmp_path):
     definition = _register_imported_template(window, path)
 
     window.dashboard_page.refresh_summary()
-    window.input_page.sync_template_selection()
 
     assert window.dashboard_page.delete_template_button.isEnabled()
-    assert window.input_page.delete_template_button.isEnabled()
 
     window.dashboard_page._on_template_changed(BUILTIN_TEMPLATE.id)
-    window.input_page.template_combo.setCurrentIndex(
-        window.input_page.template_combo.findData(BUILTIN_TEMPLATE.id)
-    )
 
     assert not window.dashboard_page.delete_template_button.isEnabled()
-    assert not window.input_page.delete_template_button.isEnabled()
 
     window.dashboard_page._on_template_changed(definition.id)
-    window.input_page.template_combo.setCurrentIndex(
-        window.input_page.template_combo.findData(definition.id)
-    )
 
     assert window.dashboard_page.delete_template_button.isEnabled()
-    assert window.input_page.delete_template_button.isEnabled()
 
 
 def test_dashboard_delete_button_emits_signal(qapp, db, tmp_path, monkeypatch):
@@ -84,12 +75,11 @@ def test_dashboard_delete_button_emits_signal(qapp, db, tmp_path, monkeypatch):
     assert emitted == [definition.id]
 
 
-def test_input_delete_button_emits_signal(qapp, db, tmp_path, monkeypatch):
+def test_settings_delete_button_emits_signal(qapp, db, tmp_path, monkeypatch):
     window = MainWindow()
     path = tmp_path / "template_uji.docx"
     _synthetic_template(path)
     definition = _register_imported_template(window, path)
-    window.input_page.sync_template_selection()
 
     monkeypatch.setattr(
         "ui.main_window.QMessageBox.question",
@@ -97,8 +87,12 @@ def test_input_delete_button_emits_signal(qapp, db, tmp_path, monkeypatch):
     )
 
     emitted = []
-    window.input_page.delete_template_requested.connect(emitted.append)
-    window.input_page.delete_template_button.click()
+    window.settings_page.delete_template_requested.connect(emitted.append)
+    window.settings_page.refresh_templates()
+    for row in range(window.settings_page.template_table.rowCount()):
+        if window.settings_page.template_table.item(row, 0).data(Qt.UserRole) == definition.id:
+            window.settings_page.template_table.setCurrentCell(row, 0)
+    window.settings_page.delete_template_button.click()
 
     assert emitted == [definition.id]
 
