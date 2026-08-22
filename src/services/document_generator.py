@@ -25,8 +25,9 @@ PLACEHOLDER_PATTERN = re.compile(r"\$\{(\w+)\}")
 
 
 class DocumentGenerator:
-    def __init__(self) -> None:
+    def __init__(self, app_settings_repository=None) -> None:
         self.summary_calculator = SummaryCalculator()
+        self.app_settings_repository = app_settings_repository
 
     def generate_docx(
         self,
@@ -99,7 +100,16 @@ class DocumentGenerator:
         if sys.platform == "darwin":
             candidates.append("/Applications/LibreOffice.app/Contents/MacOS/soffice")
         elif os.name == "nt":
-            candidates.append(r"C:\Program Files\LibreOffice\program\soffice.exe")
+            candidates += [
+                r"C:\Program Files\LibreOffice\program\soffice.exe",
+                r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
+            ]
+
+        # User override from Settings always wins (non-default installs,
+        # portable LibreOffice, non-standard install drives).
+        configured = self.app_settings_repository.get_libreoffice_path() if self.app_settings_repository else ""
+        if configured.strip():
+            candidates.insert(0, configured.strip())
 
         for command in candidates:
             try:
@@ -120,6 +130,7 @@ class DocumentGenerator:
             except FileNotFoundError:
                 continue
             except subprocess.TimeoutExpired:
+                log.warning("Konversi PDF via %s melewati batas waktu 60 detik.", command)
                 continue
 
             return result.returncode == 0 and pdf_path.exists()
@@ -250,8 +261,8 @@ class DocumentGenerator:
                     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
                 try:
                     cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
-                except Exception:
-                    pass
+                except Exception as error:  # noqa: BLE001 - cosmetic only
+                    log.debug("Tidak dapat mengatur perataan vertikal sel: %s", error)
 
     def _replace_placeholders(self, document: DocxDocument, data: InputData) -> None:
         placeholder_data = self._build_placeholder_data(data)

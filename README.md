@@ -93,6 +93,12 @@ python3 -m venv .venv
 
 3. (Opsional, untuk fitur PDF) Instal **LibreOffice**.
 
+Untuk pengembangan/testing/build, pasang tambahan dev:
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+```
+
 ---
 
 ## Menjalankan Aplikasi (Mode Pengembangan)
@@ -186,7 +192,7 @@ Setiap template laporan bisa memiliki **kop surat** dan **kolom kategori kegiata
   1. Aplikasi mendeteksi otomatis tabel kegiatan, kolom tanggal, baris data, dan header grup.
   2. Muncul dialog untuk meninjau setiap kolom: pilih kategori kegiatan (atau "Jangan diimpor") dan **ubah "Label Tampilan"** bila nama hasil deteksi kurang pas.
   3. Template disimpan, diaktifkan, dan langsung tersedia sebagai kartu di Dashboard.
-- Template impor disimpan berdasarkan path file; file `.docx` tersebut jangan dipindahkan/dihapus setelah impor.
+- Template impor disalin ke folder internal aplikasi (`~/.laporan_generator/templates`), sehingga file aslinya bebas dipindah atau dihapus.
 
 ---
 
@@ -219,8 +225,9 @@ Dua placeholder **sengaja dibiarkan** tidak diisi oleh aplikasi:
 
 ## Keterangan Tambahan
 
-- **Generate PDF** membutuhkan LibreOffice yang terpasang. Tanpa LibreOffice, generate DOCX tetap berjalan tetapi PDF gagal (dengan pesan yang jelas).
-- Database aplikasi bersifat lokal dan *single user*, tersimpan di `~/.laporan_generator/laporan_generator.db`.
+- **Generate PDF** membutuhkan LibreOffice yang terpasang. Tanpa LibreOffice, generate DOCX tetap berjalan tetapi PDF gagal (dengan pesan yang jelas). Jika LibreOffice terpasang di lokasi tidak standar, atur path-nya di halaman **Settings**.
+- Database aplikasi bersifat lokal dan *single user*, tersimpan di `~/.laporan_generator/laporan_generator.db`. Salinan cadangan harian dibuat otomatis di `~/.laporan_generator/backups` (14 hari terakhir).
+- Log aplikasi (termasuk detail error) tersimpan di `~/.laporan_generator/logs/laporan_generator.log`.
 - Konversi DOCX → PDF tidak menggunakan otomatisasi Microsoft Word (menghindari prompt izin keamanan macOS); yang dipakai adalah LibreOffice headless.
 
 ---

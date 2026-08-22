@@ -16,6 +16,7 @@ from pathlib import Path
 from docx import Document
 
 from services.app_settings_repository import AppSettingsRepository
+from utils.app_paths import TEMPLATE_DIR
 from utils.resources import resource_path
 
 
@@ -180,6 +181,11 @@ class TemplateDefinition:
     kop_sub: tuple[str, ...] = ()
     font_family: str = "Times New Roman"
     description: str = ""
+    # Institution identity used by the HTML preview body/signature block so
+    # no hospital name is hardcoded inside UI code.
+    institution_name: str = "RSUD dr. Adhyatma, MPH"
+    institution_region: str = "Provinsi Jawa Tengah"
+    signing_city: str = "Semarang"
 
     def category_keys(self) -> tuple[str, ...]:
         return tuple(column.key for column in self.categories)
@@ -312,6 +318,9 @@ def _definition_to_dict(definition: TemplateDefinition) -> dict:
         "kop_sub": list(definition.kop_sub),
         "font_family": definition.font_family,
         "description": definition.description,
+        "institution_name": definition.institution_name,
+        "institution_region": definition.institution_region,
+        "signing_city": definition.signing_city,
     }
 
 
@@ -344,6 +353,9 @@ def _definition_from_dict(item: dict) -> TemplateDefinition:
         kop_sub=tuple(item.get("kop_sub", [])),
         font_family=str(item.get("font_family", "Times New Roman")),
         description=str(item.get("description", "")),
+        institution_name=str(item.get("institution_name", "RSUD dr. Adhyatma, MPH")),
+        institution_region=str(item.get("institution_region", "Provinsi Jawa Tengah")),
+        signing_city=str(item.get("signing_city", "Semarang")),
     )
 
 
@@ -394,6 +406,19 @@ class TemplateRegistry:
         self._settings.set(ACTIVE_TEMPLATE_KEY, template_id)
 
     def save_imported(self, definition: TemplateDefinition) -> None:
+        previous = next((item for item in self.load_imported() if item.id == definition.id), None)
+        if (
+            previous is not None
+            and previous.template_path != definition.template_path
+            and previous.template_path.parent == TEMPLATE_DIR
+            and previous.template_path.exists()
+        ):
+            # Re-import replaced this entry; drop its now-orphaned stored copy.
+            try:
+                previous.template_path.unlink()
+            except OSError:
+                pass
+
         imported = [item for item in self.load_imported() if item.id != definition.id]
         imported.append(definition)
         data = [_definition_to_dict(item) for item in imported]
@@ -402,20 +427,16 @@ class TemplateRegistry:
     def duplicate(self, definition: TemplateDefinition, new_name: str = "") -> TemplateDefinition:
         """Create an editable copy of a template (built-in or imported).
 
-        The source .docx is copied next to the original (with a " - Salinan"
-        suffix) so the copy can be modified/deleted independently. The new
-        definition is saved as an imported template but is NOT activated.
+        The source .docx is copied into the app's template folder (with a
+        " - Salinan" suffix) so the copy can be modified/deleted independently
+        and frozen builds stay read-only. The new definition is saved as an
+        imported template but is NOT activated.
         """
         source = Path(definition.template_path)
         if not source.exists():
             raise TemplateImportError("File sumber template tidak ditemukan.")
 
-        target = source.with_name(f"{source.stem} - Salinan{source.suffix}")
-        counter = 2
-        while target.exists():
-            target = source.with_name(f"{source.stem} - Salinan {counter}{source.suffix}")
-            counter += 1
-        shutil.copy2(source, target)
+        target = _store_docx_in_app_dir(source, stem_hint=f"{source.stem} - Salinan")
 
         slug = re.sub(r"[^A-Za-z0-9_]+", "_", target.stem).strip("_") or "template"
         digest = hashlib.md5(str(target).encode("utf-8")).hexdigest()[:6]
@@ -436,6 +457,9 @@ class TemplateRegistry:
             kop_sub=definition.kop_sub,
             font_family=definition.font_family,
             description=definition.description,
+            institution_name=definition.institution_name,
+            institution_region=definition.institution_region,
+            signing_city=definition.signing_city,
         )
         self.save_imported(copied)
         return copied
@@ -618,6 +642,25 @@ def _detect_group_headers(
     return tuple(groups)
 
 
+def _store_docx_in_app_dir(source: Path, stem_hint: str = "") -> Path:
+    """Copy a .docx into the app's own template folder and return the copy.
+
+    Imported/copied templates reference this internal copy instead of the
+    original file, so moving or deleting the original never breaks them (and
+    frozen builds never write next to bundled assets). Collisions are resolved
+    with a " (2)", " (3)" ... suffix.
+    """
+    TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
+    base_stem = stem_hint.strip() or source.stem
+    target = TEMPLATE_DIR / f"{base_stem}{source.suffix}"
+    counter = 2
+    while target.exists():
+        target = TEMPLATE_DIR / f"{base_stem} ({counter}){source.suffix}"
+        counter += 1
+    shutil.copy2(source, target)
+    return target
+
+
 def build_imported_definition(
     docx_path: Path,
     name: str,
@@ -626,7 +669,13 @@ def build_imported_definition(
 ) -> TemplateDefinition:
     """Assemble a TemplateDefinition from an import; None keys are skipped.
     Each entry may be ``(column_index, key)`` or ``(column_index, key, label)``
-    where an optional label overrides the catalog's default display name."""
+    where an optional label overrides the catalog's default display name.
+
+    The source .docx is copied into the app data dir; the stored definition
+    points at that copy. The id digest is derived from the ORIGINAL path, so
+    re-importing the same file replaces the previous entry instead of piling
+    up duplicates.
+    """
     categories: list[CategoryColumn] = []
     for entry in selected_keys:
         column_index, key = int(entry[0]), entry[1]
@@ -635,13 +684,15 @@ def build_imported_definition(
         label = str(entry[2]) if len(entry) > 2 and entry[2] else ""
         categories.append(CategoryColumn(column_index=column_index, key=key, label=label))
 
-    slug = re.sub(r"[^A-Za-z0-9_]+", "_", Path(docx_path).stem).strip("_") or "template"
-    digest = hashlib.md5(str(docx_path).encode("utf-8")).hexdigest()[:6]
+    source = Path(docx_path)
+    slug = re.sub(r"[^A-Za-z0-9_]+", "_", source.stem).strip("_") or "template"
+    digest = hashlib.md5(str(source).encode("utf-8")).hexdigest()[:6]
+    stored_path = _store_docx_in_app_dir(source)
 
     return TemplateDefinition(
         id=f"imported_{slug}_{digest}",
-        name=name.strip() or Path(docx_path).stem,
-        template_path=docx_path,
+        name=name.strip() or source.stem,
+        template_path=stored_path,
         output_prefix=slug,
         table_index=detection.table_index,
         header_row_count=detection.header_row_count,

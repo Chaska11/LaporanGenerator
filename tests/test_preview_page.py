@@ -88,10 +88,9 @@ def test_requires_input_data(qapp, db, monkeypatch):
     assert not Path("/tmp/x.docx").exists()
 
 
-def test_wait_for_generation_returns_when_idle(qapp, db, monkeypatch):
+def test_page_is_idle_after_creation(qapp, db, monkeypatch):
     page = _make_page(monkeypatch)
     assert page.is_generating() is False
-    page.wait_for_generation()
 
 
 def test_generate_docx_uses_dialog_and_saves(qapp, db, monkeypatch, tmp_path):

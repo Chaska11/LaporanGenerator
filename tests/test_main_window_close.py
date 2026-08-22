@@ -27,12 +27,15 @@ def test_close_event_ignored_when_unsaved_cancelled(qapp, db, monkeypatch):
     assert not event.isAccepted()
 
 
-def test_close_event_waits_for_generation(qapp, db, monkeypatch):
+def test_close_event_refused_while_generating(qapp, db, monkeypatch):
     window = MainWindow()
-    waited = []
     monkeypatch.setattr(window.preview_page, "is_generating", lambda: True)
-    monkeypatch.setattr(window.preview_page, "wait_for_generation", lambda: waited.append(1))
+    shown = []
+    monkeypatch.setattr(
+        "ui.main_window.QMessageBox.information",
+        lambda *args, **kwargs: shown.append(args[1]),
+    )
     event = _close_event()
     window.closeEvent(event)
-    assert waited
-    assert event.isAccepted()
+    assert not event.isAccepted()
+    assert shown == ["Sedang Memproses"]

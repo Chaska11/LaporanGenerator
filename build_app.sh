@@ -37,7 +37,7 @@ if [ ! -f "$ICON_ICNS" ] || [ "$ICON_ICO" -nt "$ICON_ICNS" ]; then
 fi
 
 if [ ! -x ".venv/bin/python" ]; then
-    echo "Virtual environment .venv tidak ditemukan. Jalankan: python -m venv .venv && .venv/bin/pip install -r requirements.txt"
+    echo "Virtual environment .venv tidak ditemukan. Jalankan: python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt"
     exit 1
 fi
 

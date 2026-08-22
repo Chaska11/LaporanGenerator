@@ -97,7 +97,7 @@ def test_settings_delete_button_emits_signal(qapp, db, tmp_path, monkeypatch):
     assert emitted == [definition.id]
 
 
-def test_delete_template_removes_entry_and_source_file(qapp, db, tmp_path, monkeypatch):
+def test_delete_template_removes_entry_and_stored_copy(qapp, db, tmp_path, monkeypatch):
     window = MainWindow()
     path = tmp_path / "template_uji.docx"
     _synthetic_template(path)
@@ -110,7 +110,9 @@ def test_delete_template_removes_entry_and_source_file(qapp, db, tmp_path, monke
 
     window._delete_template(definition.id)
 
-    assert not path.exists()
+    # The user's original file is never touched; only the stored copy goes.
+    assert path.exists()
+    assert not definition.template_path.exists()
     assert window.template_registry.get(definition.id) is None
     assert window.template_registry.get_active().id == BUILTIN_TEMPLATE.id
     assert window.report_state.template.id == BUILTIN_TEMPLATE.id

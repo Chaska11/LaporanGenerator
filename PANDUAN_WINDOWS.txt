@@ -43,6 +43,7 @@ Install di komputer yang dipakai untuk membangun aplikasi:
    |- LaporanGenerator_win.spec
    |- build_app.bat
    |- requirements.txt
+   |- requirements-dev.txt
    |- PANDUAN_WINDOWS.txt
    |- src\
    |- templates\
@@ -122,3 +123,9 @@ TROUBLESHOOTING
    -> Install LibreOffice dari situs resmi:
       https://www.libreoffice.org/download/download-libreoffice/
       lalu jalankan ulang aplikasi.
+      Jika terpasang di lokasi tidak standar, atur path-nya di
+      halaman Settings aplikasi (kolom "Path LibreOffice").
+
+5. Butuh detail error untuk dilaporkan
+   -> Buka file log:
+      C:\Users\<nama>\laporan_generator\logs\laporan_generator.log

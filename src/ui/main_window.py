@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+import logging
 
 from services.activity_planner import ActivityPlanner
 from services.app_settings_repository import AppSettingsRepository
@@ -28,6 +29,8 @@ from ui.pages.settings_page import SettingsPage
 from ui.template_import_dialog import TemplateImportDialog
 from utils.constants import APP_VERSION
 from utils.report_state import ReportState
+
+log = logging.getLogger(__name__)
 
 
 class MainWindow(QMainWindow):
@@ -60,7 +63,7 @@ class MainWindow(QMainWindow):
         self.holiday_repository = HolidayRepository()
         self.leave_repository = LeaveRepository()
         self.app_settings_repository = AppSettingsRepository()
-        self.document_generator = DocumentGenerator()
+        self.document_generator = DocumentGenerator(self.app_settings_repository)
         self.activity_planner = ActivityPlanner()
         self.template_registry = TemplateRegistry(self.app_settings_repository)
         self.report_state.template = self.template_registry.get_active()
@@ -232,7 +235,7 @@ class MainWindow(QMainWindow):
             self,
             "Hapus Template",
             f"Hapus template \"{template.name}\"?\n"
-            "File .docx sumber juga akan dihapus dari disk.",
+            "Salinan .docx internal juga akan dihapus dari disk.",
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.No,
         )
@@ -242,8 +245,10 @@ class MainWindow(QMainWindow):
         try:
             if template.template_path.exists():
                 template.template_path.unlink()
-        except OSError:
-            pass
+        except OSError as error:
+            # The registry entry is still removed; a stale file on disk is
+            # not worth blocking the delete over.
+            log.debug("Tidak dapat menghapus file template %s: %s", template.template_path, error)
 
         self.template_registry.delete_imported(template_id)
         if self.report_state.template.id == template_id:
@@ -286,10 +291,16 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
 
-        # Never destroy a running generation QThread mid-work (LibreOffice
-        # can take up to 60s); wait for it with a live progress dialog.
+        # Refuse to close while a generation QThread is running (LibreOffice
+        # can take up to 60s); destroying it mid-work would kill the write.
         if self.preview_page.is_generating():
-            self.preview_page.wait_for_generation()
+            event.ignore()
+            QMessageBox.information(
+                self,
+                "Sedang Memproses",
+                "Dokumen sedang dibuat. Coba tutup aplikasi lagi setelah proses selesai.",
+            )
+            return
 
         event.accept()
         super().closeEvent(event)

@@ -16,7 +16,8 @@ mkdir -p "$STAGE"
 # File inti build
 cp "$ROOT/LaporanGenerator_win.spec" "$STAGE/"
 cp "$ROOT/build_app.bat" "$STAGE/"
-cp "$ROOT/requirements.txt" "$STAGE/"
+cp "$ROOT/requirements.txt" "$STAGE/requirements.txt"
+cp "$ROOT/requirements-dev.txt" "$STAGE/requirements-dev.txt"
 cp "$ROOT/PANDUAN_WINDOWS.txt" "$STAGE/"
 
 # Kode aplikasi (semua isi src/)

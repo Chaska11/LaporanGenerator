@@ -14,7 +14,7 @@ class ActivityDateEngine:
         try:
             month_number = MONTHS.index(month) + 1
         except ValueError:
-            raise ValueError(f"Nama bulan tidak valid: {month}")
+            raise ValueError(f"Nama bulan tidak valid: {month}") from None
 
         _, days_in_month = calendar.monthrange(year, month_number)
 

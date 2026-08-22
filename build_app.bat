@@ -18,7 +18,7 @@ if not exist ".venv\Scripts\python.exe" (
 call ".venv\Scripts\activate.bat"
 
 echo Memasang dependensi...
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt
 if errorlevel 1 (
     echo Gagal memasang dependensi.
     exit /b 1

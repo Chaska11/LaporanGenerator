@@ -106,7 +106,7 @@ Workflow:
 
 ## Versi Aplikasi
 
-* **v2.0.0** — nilai versi ditetapkan di `src/utils/constants.py` (`APP_VERSION`) dan ditampilkan pada judul jendela serta metadata bundle macOS.
+* **v2.1.0** — nilai versi ditetapkan di `src/utils/constants.py` (`APP_VERSION`) dan ditampilkan pada judul jendela serta metadata bundle macOS.
 
 ## Fitur yang Sudah Selesai
 
@@ -121,10 +121,11 @@ Seluruh fitur inti aplikasi telah diimplementasikan dan diuji.
 * **DOCX Generator** — placeholder `${bulan}`, `${nama_pegawai}`, dll. diisi otomatis; placeholder `${nomor_naskah}` dan `${ttd_pengirim}` dibiarkan untuk proses penomoran & TTE di SRIKANDI.
 * **PDF Generator** — konversi via LibreOffice headless.
 * **Multi-Template** — 3 template bawaan (Laporan Kegiatan Farmasi, Surat Keterangan Tipe 2, Surat Keterangan Tipe 3); pemilihan via kartu di Dashboard; impor template `.docx` kustom (deteksi otomatis tabel/layout + header grup + dialog pemetaan kolom kategori dengan **label tampilan yang dapat diedit**).
+* **Ketahanan data (v2.1.x)** — template impor disalin ke `~/.laporan_generator/templates` (file asli pengguna tidak tersentuh); backup database harian otomatis + kerangka migrasi skema (`PRAGMA user_version`); logging ke file rotasi + crash handler global.
 
 ## Commit Terakhir
 
-* `fitur multi-template: pilih & import template, kolom kategori dinamis per template`
+* `test: bersihkan salinan template bawaan agar tidak mencemari repo; hapus artefak terkomit`
 
 ---
 

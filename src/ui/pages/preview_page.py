@@ -2,14 +2,13 @@ import html as html_module
 import os
 import subprocess
 import sys
-import time
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QThread, Signal
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtWidgets import (
-    QApplication,
     QFileDialog,
     QGroupBox,
     QHBoxLayout,
@@ -168,7 +167,7 @@ def build_preview_html(
     # TGL header is rowspanned so it stays aligned with the day column in the
     # body rows; group cells are compressed to the selected category columns.
     group_cells = [
-        f'<th rowspan="2" style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; vertical-align:middle; text-align:center;">TGL</th>'
+        '<th rowspan="2" style="color:#111827; border:1px solid #333333; background-color:#F5F5F5; padding:4px; vertical-align:middle; text-align:center;">TGL</th>'
     ]
     for header, span in _aligned_group_headers(template):
         if span == 1:
@@ -218,12 +217,12 @@ def build_preview_html(
 {signer_rows}
 <p style="margin-top:8px; color:#111827;">Dengan ini menerangkan bahwa:</p>
 {employee_rows}
-<p style="text-align:justify; margin-top:12px; color:#111827;">Telah melakukan kegiatan penyiapan pelayanan farmasi klinik dan pengelolaan perbekalan farmasi yang dilaksanakan di Instalasi Farmasi RSUD dr. Adhyatma, MPH Provinsi Jawa Tengah periode {esc(data["month"])} {esc(data["year"])} dengan rekapan data sebagai berikut:</p>
+<p style="text-align:justify; margin-top:12px; color:#111827;">Telah melakukan kegiatan penyiapan pelayanan farmasi klinik dan pengelolaan perbekalan farmasi yang dilaksanakan di Instalasi Farmasi {esc(template.institution_name)} {esc(template.institution_region)} periode {esc(data["month"])} {esc(data["year"])} dengan rekapan data sebagai berikut:</p>
 {table_html}
 <p style="text-align:justify; margin-top:12px; color:#111827;">Demikian surat keterangan ini dibuat dengan sebenarnya untuk dapat dipergunakan sebagai data dukung SKP Triwulan {esc(QUARTER_ROMAN[data["quarter"]])} tahun {esc(data["year"])}.</p>
 <div style="text-align:right; margin-top:18px; color:#111827;">
-<div style="color:#111827;">Semarang, {esc(data["signing_date"])}</div>
-<div style="margin-top:26px; color:#111827;">{esc(data["signer_position"])} RSUD dr. Adhyatma, MPH</div>
+<div style="color:#111827;">{esc(template.signing_city)}, {esc(data["signing_date"])}</div>
+<div style="margin-top:26px; color:#111827;">{esc(data["signer_position"])} {esc(template.institution_name)}</div>
 <div style="margin-top:76px; color:#111827;">{esc(data["signer_name"])}</div>
 <div style="color:#111827;">{esc(data["signer_rank"])}</div>
 <div style="color:#111827;">NIP. {esc(data["signer_nip"])}</div>
@@ -249,7 +248,7 @@ class _GenerationWorker(QObject):
     finished = Signal(object)
     failed = Signal(str)
 
-    def __init__(self, work: object) -> None:
+    def __init__(self, work: Callable[[], Path]) -> None:
         super().__init__()
         self._work = work
 
@@ -416,8 +415,8 @@ class PreviewPage(QWidget):
 
     def _run_generation(
         self,
-        work: object,
-        on_success: object,
+        work: Callable[[], Path],
+        on_success: Callable[[Path], None],
         failure_message: str,
         failure_detail: str,
     ) -> None:
@@ -481,23 +480,6 @@ class PreviewPage(QWidget):
         except RuntimeError:
             # The QThread was already garbage-collected after finishing.
             return False
-
-    def wait_for_generation(self) -> None:
-        """Block the calling (GUI) thread until background generation finishes,
-        pumping the event loop so the progress dialog stays responsive. Called
-        from MainWindow.closeEvent so a running QThread is never destroyed
-        mid-work."""
-        if self._progress_dialog is not None:
-            self._progress_dialog.show()
-
-        while self.is_generating():
-            QApplication.processEvents()
-            time.sleep(0.02)
-
-        if self._progress_dialog is not None:
-            self._progress_dialog.close()
-            self._progress_dialog.deleteLater()
-            self._progress_dialog = None
 
     def _finalize_docx(self, result: Path) -> None:
         self._last_generated = result

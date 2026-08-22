@@ -3,6 +3,7 @@ from pathlib import Path
 
 from docx import Document
 
+from services import template_registry
 from services.app_settings_repository import AppSettingsRepository
 from services.template_registry import (
     BUILTIN_TEMPLATE,
@@ -161,7 +162,11 @@ def test_build_imported_definition_skips_ignored_columns(tmp_path):
     assert definition.name == "Laporan Custom"
     assert definition.id.startswith("imported_")
     assert definition.output_prefix.startswith("laporan_custom")
-    assert definition.template_path == path
+    # The definition references the stored copy inside the app template dir,
+    # not the original file.
+    assert definition.template_path != path
+    assert definition.template_path.parent == template_registry.TEMPLATE_DIR
+    assert definition.template_path.read_bytes() == path.read_bytes()
     assert len(definition.categories) == 2
     assert [column.key for column in definition.categories] == [key for _, key in selected if key]
 

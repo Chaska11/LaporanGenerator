@@ -1,5 +1,6 @@
 from pathlib import Path
 import shutil
+import sys
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -234,7 +235,7 @@ class SettingsPage(QWidget):
         )
 
     def _create_default_output_group(self) -> QGroupBox:
-        group_box = QGroupBox("Lokasi Default Output")
+        group_box = QGroupBox("Folder & Aplikasi Eksternal")
 
         form_layout = QFormLayout(group_box)
 
@@ -251,6 +252,19 @@ class SettingsPage(QWidget):
         folder_layout.addWidget(self.select_default_folder_button)
 
         form_layout.addRow(QLabel("Folder Default"), folder_widget)
+
+        self.libreoffice_edit = QLineEdit()
+        self.libreoffice_edit.setPlaceholderText("Otomatis (kosongkan bila LibreOffice terpasang standar)")
+
+        self.select_libreoffice_button = QPushButton("Pilih File")
+
+        libreoffice_widget = QWidget()
+        libreoffice_layout = QHBoxLayout(libreoffice_widget)
+        libreoffice_layout.setContentsMargins(0, 0, 0, 0)
+        libreoffice_layout.addWidget(self.libreoffice_edit)
+        libreoffice_layout.addWidget(self.select_libreoffice_button)
+
+        form_layout.addRow(QLabel("Path LibreOffice"), libreoffice_widget)
 
         return group_box
 
@@ -272,6 +286,8 @@ class SettingsPage(QWidget):
 
     def _connect_signals(self) -> None:
         self.select_default_folder_button.clicked.connect(self._select_default_output_folder)
+        self.select_libreoffice_button.clicked.connect(self._select_libreoffice_path)
+        self.libreoffice_edit.textChanged.connect(lambda _text: self._mark_dirty())
         self.add_employee_button.clicked.connect(self._add_employee)
         self.remove_employee_button.clicked.connect(lambda: self._remove_selected_row(self.employee_table))
         self.add_signer_button.clicked.connect(self._add_signer)
@@ -302,6 +318,11 @@ class SettingsPage(QWidget):
         if default_folder:
             self.default_folder_edit.setText(default_folder)
             self.default_folder_edit.setCursorPosition(0)
+
+        libreoffice_path = self.app_settings_repository.get_libreoffice_path()
+        if libreoffice_path:
+            self.libreoffice_edit.setText(libreoffice_path)
+            self.libreoffice_edit.setCursorPosition(0)
         self._loading_master_data = False
 
         self.refresh_templates()
@@ -407,6 +428,7 @@ class SettingsPage(QWidget):
                 self.employee_repository.replace_all(self.get_employees(), session)
                 self.signer_repository.replace_all(self.get_signers(), session)
                 self.app_settings_repository.set_default_output_folder(self.default_folder_edit.text(), session)
+                self.app_settings_repository.set_libreoffice_path(self.libreoffice_edit.text().strip(), session)
         except Exception as error:
             QMessageBox.critical(self, "Gagal Menyimpan", f"Pengaturan tidak dapat disimpan.\n\n{error}")
             return False
@@ -455,6 +477,15 @@ class SettingsPage(QWidget):
         if folder:
             self.default_folder_edit.setText(folder)
             self.default_folder_edit.setCursorPosition(0)
+            self._mark_dirty()
+
+    def _select_libreoffice_path(self) -> None:
+        executable_filter = "Program (*.exe);;Semua File (*)" if sys.platform == "win32" else "Semua File (*)"
+        chosen, _ = QFileDialog.getOpenFileName(self, "Pilih Aplikasi LibreOffice (soffice)", "", executable_filter)
+
+        if chosen:
+            self.libreoffice_edit.setText(chosen)
+            self.libreoffice_edit.setCursorPosition(0)
             self._mark_dirty()
 
     def _add_employee(self) -> None:
