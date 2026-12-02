@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 import logging
 
 from services.activity_planner import ActivityPlanner
+from services.activity_draft_repository import ActivityDraftRepository
 from services.app_settings_repository import AppSettingsRepository
 from services.document_generator import DocumentGenerator
 from services.employee_repository import EmployeeRepository
@@ -65,6 +66,7 @@ class MainWindow(QMainWindow):
         self.app_settings_repository = AppSettingsRepository()
         self.document_generator = DocumentGenerator(self.app_settings_repository)
         self.activity_planner = ActivityPlanner()
+        self.activity_draft_repository = ActivityDraftRepository()
         self.template_registry = TemplateRegistry(self.app_settings_repository)
         self.report_state.template = self.template_registry.get_active()
 
@@ -106,7 +108,7 @@ class MainWindow(QMainWindow):
             self.document_generator,
             self.activity_planner,
         )
-        self.activity_page = ActivityPage()
+        self.activity_page = ActivityPage(self.activity_draft_repository)
         self.preview_page = PreviewPage(self.report_state, self.document_generator, self.app_settings_repository)
 
     def _create_ui(self) -> None:

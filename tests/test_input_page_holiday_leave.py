@@ -156,3 +156,18 @@ def test_get_input_data_includes_period_entries(qapp, db):
     assert data["year"] == date.today().year
     assert len(data["holidays"]) == 1
     assert len(data["leaves"]) == 1
+
+
+def test_action_buttons_stay_outside_the_scroll_area(qapp, db):
+    from PySide6.QtWidgets import QScrollArea
+
+    page = _make_page()
+
+    ancestors = []
+    widget = page.generate_activity_button.parent()
+    while widget is not None and widget is not page:
+        ancestors.append(widget)
+        widget = widget.parent()
+
+    assert not any(isinstance(ancestor, QScrollArea) for ancestor in ancestors)
+    assert page.action_bar.isAncestorOf(page.generate_activity_button)

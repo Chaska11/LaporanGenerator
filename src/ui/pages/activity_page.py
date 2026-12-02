@@ -1,3 +1,5 @@
+import logging
+
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QPen
 from PySide6.QtWidgets import (
@@ -13,9 +15,12 @@ from PySide6.QtWidgets import (
 )
 
 from models.activity_record import ActivityRecord
+from services.activity_draft_repository import ActivityDraftRepository
 from services.summary_calculator import SummaryCalculator
 from services.template_registry import BUILTIN_TEMPLATE, CATEGORY_CATALOG, TemplateDefinition
 from ui.widgets.page_header import PageHeader
+
+log = logging.getLogger(__name__)
 
 DATE_COLUMN_INDEX = 0
 
@@ -84,8 +89,14 @@ class ArrowKeyNavigationDelegate(QStyledItemDelegate):
 
 
 class ActivityPage(QWidget):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        draft_repository: ActivityDraftRepository | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
+
+        self.draft_repository = draft_repository
 
         layout = QVBoxLayout(self)
 
@@ -93,15 +104,27 @@ class ActivityPage(QWidget):
         layout.addWidget(title)
 
         self.table = QTableWidget()
+        self.table.setObjectName("activityTable")
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(34)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(
             QAbstractItemView.DoubleClicked
             | QAbstractItemView.EditKeyPressed
             | QAbstractItemView.AnyKeyPressed
         )
-        self.table.horizontalHeader().setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.ResizeToContents)
         self.table.setWordWrap(True)
+
+        header = self.table.horizontalHeader()
+        # Stretch every column to the available width. Using ResizeToContents
+        # made columns jump around while the user typed (e.g. "1" -> "10"),
+        # which is confusing for older users. The date column stays fixed.
+        header.setSectionResizeMode(QHeaderView.Stretch)
+        header.setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.Fixed)
+        header.resizeSection(DATE_COLUMN_INDEX, 64)
+        header.setMinimumSectionSize(56)
+        header.setStretchLastSection(False)
+        header.setFixedHeight(42)
 
         self.table.itemChanged.connect(self._on_item_changed)
         self.table.setItemDelegate(ArrowKeyNavigationDelegate(self.table))
@@ -115,9 +138,11 @@ class ActivityPage(QWidget):
         if template is not None:
             self._template = template
 
+        self._records = records
+        self._apply_saved_counts()
+
         categories = self._template.categories
         self._configure_columns(categories)
-        self._records = records
 
         self.table.blockSignals(True)
         self.table.clearSpans()
@@ -148,6 +173,32 @@ class ActivityPage(QWidget):
         self._render_total_row()
         self.table.blockSignals(False)
 
+    def _apply_saved_counts(self) -> None:
+        """Overlay auto-saved draft values for the loaded period/template."""
+        if self.draft_repository is None or not self._records:
+            return
+
+        start_date = self._records[0].date
+        end_date = self._records[-1].date
+        saved = self.draft_repository.get_counts(start_date, end_date, self._template.id)
+        if not saved:
+            return
+
+        category_keys = set(self._template.category_keys())
+        for record in self._records:
+            for key in category_keys:
+                value = saved.get((record.date, key))
+                if value is not None:
+                    record.counts[key] = value
+
+    def _save_count(self, record: ActivityRecord, category_key: str, value: int) -> None:
+        if self.draft_repository is None:
+            return
+        try:
+            self.draft_repository.set_count(record.date, self._template.id, category_key, value)
+        except Exception:  # noqa: BLE001 - a failed autosave must not break editing
+            log.warning("Gagal menyimpan draf aktivitas %s/%s", record.date, category_key, exc_info=True)
+
     def _configure_columns(self, categories) -> None:
         def _label(column) -> str:
             if column.label:
@@ -163,7 +214,9 @@ class ActivityPage(QWidget):
             tooltip = info.tooltip if info else (column.key or "Kolom")
             self.table.horizontalHeaderItem(column_index).setToolTip(tooltip)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(QHeaderView.Stretch)
+        header.setSectionResizeMode(DATE_COLUMN_INDEX, QHeaderView.Fixed)
+        header.resizeSection(DATE_COLUMN_INDEX, 64)
         header.setStretchLastSection(False)
 
     def _render_total_row(self) -> None:
@@ -224,6 +277,7 @@ class ActivityPage(QWidget):
                 return
 
             record.counts[key] = value
+            self._save_count(record, key, value)
             self.table.blockSignals(True)
             self._render_total_row()
             self.table.blockSignals(False)

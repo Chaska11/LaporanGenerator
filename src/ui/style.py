@@ -356,6 +356,12 @@ QLabel[role="hint"] {
     font-size: 12px;
 }
 
+/* ---------- Fixed action bar (Input page) ---------- */
+QFrame#inputActionBar {
+    background-color: #FFFFFF;
+    border-top: 1px solid #E2E6EA;
+}
+
 /* ---------- Tables ---------- */
 QTableWidget, QTableView {
     background-color: #FFFFFF;
@@ -363,6 +369,16 @@ QTableWidget, QTableView {
     border-radius: 8px;
     gridline-color: #EDF0F3;
     alternate-background-color: #F8FAFB;
+}
+
+/* Larger type for the daily activity grid, which is filled in by hand. */
+QTableWidget#activityTable {
+    font-size: 14px;
+}
+
+QTableWidget#activityTable QHeaderView::section {
+    font-size: 13px;
+    padding: 6px 8px;
 }
 
 QTableWidget::item:selected {

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QDateEdit,
     QDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -77,7 +78,7 @@ class InputPage(QWidget):
 
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
-        outer_layout.addWidget(scroll_area)
+        outer_layout.addWidget(scroll_area, 1)
 
         content = QWidget()
         layout = QVBoxLayout(content)
@@ -96,9 +97,16 @@ class InputPage(QWidget):
 
         layout.addStretch()
 
-        layout.addLayout(self._create_buttons())
-
         scroll_area.setWidget(content)
+
+        # Action buttons live in a fixed footer so they remain reachable while
+        # the long form above is scrolled.
+        self.action_bar = QFrame()
+        self.action_bar.setObjectName("inputActionBar")
+        action_layout = QHBoxLayout(self.action_bar)
+        action_layout.setContentsMargins(16, 10, 16, 10)
+        action_layout.addLayout(self._create_buttons())
+        outer_layout.addWidget(self.action_bar)
 
         self._connect_signals()
         self._on_period_changed()

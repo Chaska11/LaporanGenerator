@@ -7,6 +7,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from database.base import Base
+from models.activity_draft_count import ActivityDraftCount  # noqa: F401 - registers table
 from models.employee import Employee
 from models.holiday import Holiday
 from models.leave import Leave

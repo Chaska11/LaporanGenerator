@@ -176,6 +176,17 @@ class DocumentGenerator:
                 fillable,
             )
 
+        # Short months (e.g. February) must not leave empty date rows behind
+        # in the generated table, so unused data rows before TOTAL are removed.
+        removed_rows = 0
+        if data_row_count:
+            total_index = self._total_row_index(activity_table, template)
+            removed_rows = self._trim_unused_data_rows(
+                activity_table,
+                first_data_row_index + fillable,
+                total_index,
+            )
+
         for offset in range(fillable):
             record = activity_records[offset]
             row = activity_table.rows[first_data_row_index + offset]
@@ -203,13 +214,39 @@ class DocumentGenerator:
                     self._set_cell_text(row.cells[column.column_index], text)
 
         totals = self.summary_calculator.calculate(activity_records, template.category_keys())
-        total_row = self._find_total_row(activity_table, template)
+        if data_row_count:
+            total_row = activity_table.rows[total_index - removed_rows]
+        else:
+            total_row = self._find_total_row(activity_table, template)
         for column in template.categories:
             self._set_cell_text(total_row.cells[column.column_index], str(totals[column.key]))
 
         # Normalize every cell (TGL column, data, status labels, TOTAL row,
         # headers) to centered alignment, horizontally and vertically.
         self._center_all_cells(activity_table)
+
+    @staticmethod
+    def _total_row_index(activity_table: Table, template: TemplateDefinition) -> int:
+        if template.total_row_is_last:
+            return len(activity_table.rows) - 1
+        return min(
+            template.header_row_count + template.data_row_count,
+            len(activity_table.rows) - 1,
+        )
+
+    @staticmethod
+    def _trim_unused_data_rows(activity_table: Table, start_index: int, total_index: int) -> int:
+        """Remove blank data rows between the last real date and TOTAL.
+
+        Returns how many rows were removed so the caller can adjust the TOTAL
+        row index. Deleting from the bottom keeps the remaining indices valid.
+        """
+        removed = 0
+        for row_index in range(total_index - 1, start_index - 1, -1):
+            row = activity_table.rows[row_index]
+            row._tr.getparent().remove(row._tr)
+            removed += 1
+        return removed
 
     @staticmethod
     def _is_contiguous(column_indices: list[int]) -> bool:

@@ -270,6 +270,36 @@ def test_generate_docx_with_blank_date_column_imported_template(tmp_path):
     assert table.rows[33].cells[0].text == "TOTAL"
 
 
+def test_generate_docx_trims_unused_rows_for_short_month(tmp_path):
+    """A 28-day month must produce a table with exactly 28 data rows instead
+    of leaving three blank date rows before TOTAL."""
+    records = _records()[:28]
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), records)
+    table = Document(output).tables[0]
+
+    assert len(table.rows) == 2 + 28 + 1
+    assert table.rows[2 + 27].cells[0].text == "28"
+    assert table.rows[-1].cells[0].text == "TOTAL"
+
+
+def test_generate_docx_trims_unused_rows_with_footer_below_total(tmp_path):
+    template_path = tmp_path / "short.docx"
+    _build_short_imported_template(template_path)
+    template = _import_definition(
+        template_path,
+        [(1, "resep_individual"), (3, "unit_dose_dispensing"), (5, "monitoring_suhu_kelembaban")],
+    )
+
+    records = _records()[:28]
+    output = DocumentGenerator().generate_docx(_data(str(tmp_path)), records, template=template)
+    table = Document(output).tables[template.table_index]
+
+    assert len(table.rows) == 2 + 28 + 1 + 1
+    assert table.rows[2 + 27].cells[0].text == "28"
+    assert table.rows[30].cells[0].text == "TOTAL"
+    assert table.rows[31].cells[0].text == "SIGNATURE"
+
+
 # PDF conversion drives Microsoft Word/LibreOffice, which is slow and
 # environment-dependent, so these tests only run when explicitly enabled.
 pytestmark_pdf = pytest.mark.skipif(
