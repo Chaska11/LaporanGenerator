@@ -106,14 +106,14 @@ Workflow:
 
 ## Versi Aplikasi
 
-* **v2.1.0** — nilai versi ditetapkan di `src/utils/constants.py` (`APP_VERSION`) dan ditampilkan pada judul jendela serta metadata bundle macOS.
+* **v2.2.0** — Dashboard menampilkan thumbnail tabel template (bawaan & impor) dengan preview besar via double-click; nilai versi ditetapkan di `src/utils/constants.py` (`APP_VERSION`) dan ditampilkan pada judul jendela serta metadata bundle macOS.
 
 ## Fitur yang Sudah Selesai
 
 Seluruh fitur inti aplikasi telah diimplementasikan dan diuji.
 
 * **Application Shell** — MainWindow, Sidebar Navigation, Status Bar, QStackedWidget (halaman: Dashboard, Settings, Input, Activity, Preview).
-* **Dashboard** — kartu template (pratinjau header tabel, indikator AKTIF), ringkasan data master, dan langkah penggunaan.
+* **Dashboard** — kartu template dengan thumbnail tabel asli (bawaan & impor), preview besar via double-click, indikator AKTIF, ringkasan data master, dan langkah penggunaan.
 * **Settings** — data master pegawai, penandatangan, hari libur, dan cuti (dengan dedupe tanggal); default folder output; **sel master dapat diedit langsung** (double-click).
 * **Input** — pemilihan periode (bulan/tahun/triwulan), penandatangan, pegawai yang direkap, nomor surat & tanggal TTD, folder output, dan pemilihan template laporan.
 * **Activity** — kalender bulanan otomatis; isi jumlah kegiatan harian per kategori; baris libur/cuti ditandai (merge + warna); baris TOTAL live; validasi input (hanya bilangan bulat).

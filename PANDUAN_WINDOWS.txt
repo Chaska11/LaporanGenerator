@@ -1,7 +1,7 @@
 PANDUAN MEMBANGUN & MENJALANKAN APLIKASI DI WINDOWS
 ====================================================
 
-Panduan ini untuk membangun aplikasi Laporan Generator (versi 2.1.0) di
+Panduan ini untuk membangun aplikasi Laporan Generator (versi 2.2.0) di
 komputer Windows.
 
 Aplikasi dibundel dengan 3 template bawaan:

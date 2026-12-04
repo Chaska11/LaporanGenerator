@@ -1,6 +1,6 @@
 # Laporan Generator
 
-> **Versi 2.1.0** — Pengelolaan libur/cuti dipindah ke halaman Input (auto-save per bulan), Settings jadi master data + pengelolaan template (salin, ekstrak .docx, hapus).
+> **Versi 2.2.0** — Dashboard menampilkan pratinjau thumbnail tabel template (bawaan & impor), dengan preview besar lewat double-click.
 
 Aplikasi desktop untuk mengotomatisasi pembuatan **Laporan Kegiatan Bulanan Farmasi** yang sebelumnya dibuat secara manual di Microsoft Word.
 
