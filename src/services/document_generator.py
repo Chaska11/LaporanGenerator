@@ -1,8 +1,5 @@
 import logging
-import os
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 from docx import Document
@@ -15,6 +12,7 @@ from docx.text.run import Run
 
 from models.activity_record import ActivityRecord
 from models.input_data import InputData
+from services.libreoffice import convert_to_pdf
 from services.summary_calculator import SummaryCalculator
 from services.template_registry import BUILTIN_TEMPLATE, TemplateDefinition
 from utils.constants import MONTHS, QUARTER_ROMAN
@@ -96,46 +94,7 @@ class DocumentGenerator:
         )
 
     def _convert_with_libreoffice(self, docx_path: Path, pdf_path: Path) -> bool:
-        candidates = ["soffice"]
-        if sys.platform == "darwin":
-            candidates.append("/Applications/LibreOffice.app/Contents/MacOS/soffice")
-        elif os.name == "nt":
-            candidates += [
-                r"C:\Program Files\LibreOffice\program\soffice.exe",
-                r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
-            ]
-
-        # User override from Settings always wins (non-default installs,
-        # portable LibreOffice, non-standard install drives).
-        configured = self.app_settings_repository.get_libreoffice_path() if self.app_settings_repository else ""
-        if configured.strip():
-            candidates.insert(0, configured.strip())
-
-        for command in candidates:
-            try:
-                result = subprocess.run(
-                    [
-                        command,
-                        "--headless",
-                        "--convert-to",
-                        "pdf",
-                        "--outdir",
-                        str(docx_path.parent),
-                        str(docx_path),
-                    ],
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-            except FileNotFoundError:
-                continue
-            except subprocess.TimeoutExpired:
-                log.warning("Konversi PDF via %s melewati batas waktu 60 detik.", command)
-                continue
-
-            return result.returncode == 0 and pdf_path.exists()
-
-        return False
+        return convert_to_pdf(docx_path, pdf_path, self.app_settings_repository)
 
     def output_filename(self, data: InputData, template: TemplateDefinition | None = None) -> str:
         template = template or BUILTIN_TEMPLATE

@@ -1,4 +1,6 @@
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -6,6 +8,7 @@ from PySide6.QtWidgets import (
     QListView,
     QMainWindow,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -22,6 +25,7 @@ from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
 from services.signer_repository import SignerRepository
 from services.template_registry import BUILTIN_TEMPLATE, TemplateRegistry
+from services.template_thumbnail import ensure_thumbnail, remove_thumbnail
 from ui.pages.activity_page import ActivityPage
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.input_page import InputPage
@@ -223,10 +227,34 @@ class MainWindow(QMainWindow):
 
         if dialog.exec() != dialog.DialogCode.Accepted:
             return
-        self.report_state.template = self.template_registry.get_active()
+        template = self.template_registry.get_active()
+        self._generate_imported_thumbnail(template)
+        self.report_state.template = template
         self.dashboard_page.refresh_summary()
         self.settings_page.refresh_templates()
         self.input_page.sync_template_selection()
+
+    def _generate_imported_thumbnail(self, template) -> None:
+        if not template.id.startswith("imported_"):
+            return
+
+        progress = QProgressDialog(
+            f'Membuat pratinjau "{template.name}"…',
+            None,
+            0,
+            0,
+            self,
+        )
+        progress.setWindowTitle("Membuat Pratinjau Template")
+        progress.setWindowModality(Qt.WindowModal)
+        progress.setMinimumDuration(0)
+        progress.setCancelButton(None)
+        progress.show()
+        QApplication.processEvents()
+        try:
+            ensure_thumbnail(template, self.app_settings_repository)
+        finally:
+            progress.close()
 
     def _delete_template(self, template_id: str) -> None:
         template = self.template_registry.get(template_id)
@@ -244,6 +272,7 @@ class MainWindow(QMainWindow):
         if confirmed != QMessageBox.Yes:
             return
 
+        remove_thumbnail(template)
         try:
             if template.template_path.exists():
                 template.template_path.unlink()

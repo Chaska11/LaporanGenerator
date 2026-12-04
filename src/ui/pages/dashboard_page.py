@@ -1,10 +1,18 @@
-from PySide6.QtCore import Qt, Signal
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QDialogButtonBox,
     QFrame,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
+    QProgressDialog,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -16,12 +24,15 @@ from services.app_settings_repository import AppSettingsRepository
 from services.employee_repository import EmployeeRepository
 from services.holiday_repository import HolidayRepository
 from services.leave_repository import LeaveRepository
+from services.libreoffice import available as libreoffice_available
 from services.signer_repository import SignerRepository
 from services.template_registry import (
+    BUILTIN_TEMPLATES,
     CATEGORY_CATALOG,
     TemplateDefinition,
     TemplateRegistry,
 )
+from services.template_thumbnail import ensure_thumbnail, thumbnail_path
 from ui.widgets.page_header import PageHeader
 
 WORKFLOW_STEPS = (
@@ -31,6 +42,10 @@ WORKFLOW_STEPS = (
     "4. Tinjau lalu buat dokumen DOCX/PDF di halaman Preview.",
 )
 
+THUMBNAIL_HEIGHT = 110
+THUMBNAIL_HINT_WITHOUT_LIBREOFFICE = "Pratinjau tabel perlu LibreOffice."
+THUMBNAIL_HINT_GENERIC = "Pratinjau tabel belum tersedia."
+
 
 def _category_label(column) -> str:
     if column.label:
@@ -39,18 +54,109 @@ def _category_label(column) -> str:
     return info.label if info else "Kolom"
 
 
+def _is_builtin(template: TemplateDefinition) -> bool:
+    return template.id in {builtin.id for builtin in BUILTIN_TEMPLATES}
+
+
+class _ThumbnailLabel(QLabel):
+    """QLabel that keeps the source image crisp while scaling to fit."""
+
+    def __init__(self, pixmap: QPixmap, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._source = pixmap
+        self.setAlignment(Qt.AlignCenter)
+        self.setMinimumHeight(THUMBNAIL_HEIGHT - 12)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    def _refresh(self) -> None:
+        if self._source.isNull():
+            return
+        self.setPixmap(
+            self._source.scaled(
+                max(1, self.width()),
+                max(1, self.height()),
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
+            )
+        )
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._refresh()
+
+
+class TemplatePreviewDialog(QDialog):
+    """Large preview of the template's activity table."""
+
+    def __init__(
+        self,
+        template: TemplateDefinition,
+        thumbnail: Path,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(f"Pratinjau Template — {template.name}")
+        self.setMinimumSize(560, 260)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 16, 16, 12)
+        layout.setSpacing(10)
+
+        title = QLabel(template.name)
+        title.setStyleSheet("font-size:15px; font-weight:700; color:#22303F;")
+        layout.addWidget(title)
+
+        pixmap = QPixmap(str(thumbnail))
+        screen = self.screen()
+        available = screen.availableGeometry() if screen is not None else None
+        max_width = int(available.width() * 0.82) if available is not None else 1000
+        max_height = int(available.height() * 0.62) if available is not None else 600
+
+        image = QLabel()
+        image.setAlignment(Qt.AlignCenter)
+        image.setStyleSheet("background:#FFFFFF; border:1px solid #E2E6EA; border-radius:8px;")
+        if not pixmap.isNull():
+            image.setPixmap(
+                pixmap.scaled(max_width, max_height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            )
+        else:
+            image.setText("Pratinjau tidak tersedia.")
+        layout.addWidget(image, 1)
+
+        if template.description:
+            description = QLabel(template.description)
+            description.setWordWrap(True)
+            description.setProperty("role", "hint")
+            layout.addWidget(description)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(self.reject)
+        buttons.accepted.connect(self.accept)
+        layout.addWidget(buttons)
+
+        self.resize(min(max_width + 48, 1200), min(max_height + 150, 900))
+
+
 class TemplateCard(QFrame):
-    """A clickable, modern template card showing name and a numbered
-    two-column list of its category columns."""
+    """A clickable template card showing a real table preview when available."""
 
     selected = Signal(str)
+    preview_requested = Signal(str)
 
-    def __init__(self, template: TemplateDefinition, active: bool, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        template: TemplateDefinition,
+        active: bool,
+        thumbnail: Path | None = None,
+        thumbnail_hint: str = "",
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self._template_id = template.id
+        self._active = active
         self.setObjectName("templateCardActive" if active else "templateCard")
         self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumSize(300, 140)
+        self.setMinimumSize(250, 200)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         layout = QVBoxLayout(self)
@@ -62,17 +168,43 @@ class TemplateCard(QFrame):
         title_label.setWordWrap(True)
         title_label.setStyleSheet("font-size:14px; font-weight:700; color:#22303F; border:none; background:transparent;")
         title_row.addWidget(title_label, 1)
-        if active:
-            badge = QLabel("AKTIF")
-            badge.setStyleSheet(
-                "background:#EE6C4D; color:#FFFFFF; border:none; border-radius:8px; "
-                "padding:2px 8px; font-size:9px; font-weight:700;"
-            )
-            title_row.addWidget(badge, 0, Qt.AlignTop)
+
+        self._badge = QLabel("AKTIF")
+        self._badge.setStyleSheet(
+            "background:#EE6C4D; color:#FFFFFF; border:none; border-radius:8px; "
+            "padding:2px 8px; font-size:9px; font-weight:700;"
+        )
+        self._badge.setVisible(active)
+        title_row.addWidget(self._badge, 0, Qt.AlignTop)
         layout.addLayout(title_row)
 
-        preview_frame = self._build_preview(template)
-        layout.addWidget(preview_frame, 1)
+        if thumbnail is not None:
+            layout.addWidget(self._build_thumbnail(thumbnail), 1)
+        else:
+            layout.addWidget(self._build_preview(template), 1)
+            hint = QLabel(thumbnail_hint or THUMBNAIL_HINT_GENERIC)
+            hint.setWordWrap(True)
+            hint.setStyleSheet("font-size:10.5px; color:#7A8794; border:none; background:transparent;")
+            layout.addWidget(hint)
+
+        kind = "Bawaan" if _is_builtin(template) else "Impor"
+        meta = QLabel(f"{kind} · {len(template.categories)} kolom")
+        meta.setStyleSheet("font-size:10.5px; color:#7A8794; border:none; background:transparent;")
+        layout.addWidget(meta)
+
+    @property
+    def template_id(self) -> str:
+        return self._template_id
+
+    def _build_thumbnail(self, thumbnail: Path) -> QFrame:
+        frame = QFrame()
+        frame.setObjectName("templateThumbFrame")
+        frame.setFixedHeight(THUMBNAIL_HEIGHT)
+
+        frame_layout = QVBoxLayout(frame)
+        frame_layout.setContentsMargins(6, 6, 6, 6)
+        frame_layout.addWidget(_ThumbnailLabel(QPixmap(str(thumbnail))))
+        return frame
 
     def _build_preview(self, template: TemplateDefinition) -> QFrame:
         from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QWidget
@@ -131,9 +263,26 @@ class TemplateCard(QFrame):
 
         return frame
 
+    def set_active(self, active: bool) -> None:
+        if active == self._active:
+            return
+        self._active = active
+        self.setObjectName("templateCardActive" if active else "templateCard")
+        self._badge.setVisible(active)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.update()
+
     def mousePressEvent(self, event) -> None:
         self.selected.emit(self._template_id)
         super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self.preview_requested.emit(self._template_id)
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
 
 
 class _CardsContainer(QWidget):
@@ -181,7 +330,9 @@ class DashboardPage(QWidget):
         self.signer_repository = signer_repository
         self.holiday_repository = holiday_repository
         self.leave_repository = leave_repository
+        self.app_settings_repository = app_settings_repository
         self.template_registry = TemplateRegistry(app_settings_repository)
+        self._thumbnail_attempted: set[str] = set()
 
         layout = QVBoxLayout(self)
 
@@ -233,7 +384,7 @@ class DashboardPage(QWidget):
         cards_scroll = QScrollArea()
         cards_scroll.setWidgetResizable(True)
         cards_scroll.setWidget(self._cards_container)
-        cards_scroll.setFixedHeight(210)
+        cards_scroll.setFixedHeight(280)
         cards_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         cards_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         layout.addWidget(cards_scroll)
@@ -249,6 +400,11 @@ class DashboardPage(QWidget):
         if self._active_template_id:
             self.delete_template_requested.emit(self._active_template_id)
 
+    def _thumbnail_hint(self) -> str:
+        if libreoffice_available(self.app_settings_repository):
+            return THUMBNAIL_HINT_GENERIC
+        return THUMBNAIL_HINT_WITHOUT_LIBREOFFICE
+
     def _build_template_cards(self, active_id: str) -> None:
         self._active_template_id = active_id
         while self._cards_layout.count():
@@ -257,9 +413,18 @@ class DashboardPage(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
+        hint = self._thumbnail_hint()
         for template in self.template_registry.all():
-            card = TemplateCard(template, active=template.id == active_id)
+            path = thumbnail_path(template)
+            thumbnail = path if path.exists() else None
+            card = TemplateCard(
+                template,
+                active=template.id == active_id,
+                thumbnail=thumbnail,
+                thumbnail_hint="" if thumbnail else hint,
+            )
             card.selected.connect(self._on_template_changed)
+            card.preview_requested.connect(self._open_template_preview)
             self._cards_layout.addWidget(card)
         self._cards_layout.addStretch()
         self._update_delete_button_state()
@@ -275,7 +440,104 @@ class DashboardPage(QWidget):
         self._active_template_id = template_id
         self.template_changed.emit(template_id)
         self._update_delete_button_state()
-        self._build_template_cards(template_id)
+        for card in self._cards_container._cards():
+            card.set_active(card.template_id == template_id)
+
+    def _open_template_preview(self, template_id: str) -> None:
+        template = self.template_registry.get(template_id)
+        if template is None:
+            return
+
+        path = thumbnail_path(template)
+        if not path.exists():
+            path = self._ensure_thumbnail_with_progress(template) or path
+
+        if path.exists():
+            TemplatePreviewDialog(template, path, self).exec()
+            return
+
+        QMessageBox.information(
+            self,
+            "Pratinjau Tidak Tersedia",
+            "Gambar pratinjau template belum tersedia.\n\n"
+            "Pasang LibreOffice agar aplikasi dapat membuat pratinjau dari file .docx.",
+        )
+
+    def _ensure_thumbnail_with_progress(self, template: TemplateDefinition) -> Path | None:
+        if not libreoffice_available(self.app_settings_repository):
+            return None
+
+        progress = QProgressDialog(
+            f'Membuat pratinjau "{template.name}"…',
+            None,
+            0,
+            0,
+            self,
+        )
+        progress.setWindowTitle("Membuat Pratinjau Template")
+        progress.setWindowModality(Qt.WindowModal)
+        progress.setMinimumDuration(0)
+        progress.setCancelButton(None)
+        progress.show()
+        QApplication.processEvents()
+        try:
+            return ensure_thumbnail(template, self.app_settings_repository)
+        finally:
+            progress.close()
+
+    def _ensure_missing_thumbnails(self) -> None:
+        if not self.isVisible():
+            return
+
+        missing = [
+            template
+            for template in self.template_registry.all()
+            if not thumbnail_path(template).exists() and template.id not in self._thumbnail_attempted
+        ]
+        if not missing:
+            return
+
+        active_id = self._active_template_id or self.template_registry.get_active().id
+        if not libreoffice_available(self.app_settings_repository):
+            self._thumbnail_attempted.update(template.id for template in missing)
+            self._build_template_cards(active_id)
+            return
+
+        progress = QProgressDialog(
+            "Membuat pratinjau template…",
+            "Batal",
+            0,
+            len(missing),
+            self,
+        )
+        progress.setWindowTitle("Membuat Pratinjau Template")
+        progress.setWindowModality(Qt.WindowModal)
+        progress.setMinimumDuration(0)
+        progress.setAutoClose(False)
+        progress.setAutoReset(False)
+        progress.show()
+
+        generated = False
+        try:
+            for index, template in enumerate(missing):
+                if progress.wasCanceled():
+                    break
+                progress.setValue(index)
+                progress.setLabelText(f'Membuat pratinjau "{template.name}"…')
+                QApplication.processEvents()
+                self._thumbnail_attempted.add(template.id)
+                if ensure_thumbnail(template, self.app_settings_repository):
+                    generated = True
+            progress.setValue(len(missing))
+        finally:
+            progress.close()
+
+        if generated:
+            self._build_template_cards(active_id)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        QTimer.singleShot(0, self._ensure_missing_thumbnails)
 
     def _create_summary_group(self) -> QGroupBox:
         group_box = QGroupBox("Ringkasan Data")

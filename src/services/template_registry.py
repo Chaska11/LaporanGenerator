@@ -413,11 +413,16 @@ class TemplateRegistry:
             and previous.template_path.parent == TEMPLATE_DIR
             and previous.template_path.exists()
         ):
-            # Re-import replaced this entry; drop its now-orphaned stored copy.
-            try:
-                previous.template_path.unlink()
-            except OSError:
-                pass
+            # Re-import replaced this entry; drop its now-orphaned stored copy
+            # and the generated thumbnail that sits beside it.
+            for stale_path in (
+                previous.template_path,
+                previous.template_path.with_suffix(".png"),
+            ):
+                try:
+                    stale_path.unlink()
+                except OSError:
+                    pass
 
         imported = [item for item in self.load_imported() if item.id != definition.id]
         imported.append(definition)

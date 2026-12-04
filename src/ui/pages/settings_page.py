@@ -28,6 +28,7 @@ from services.app_settings_repository import AppSettingsRepository
 from services.employee_repository import EmployeeRepository
 from services.signer_repository import SignerRepository
 from services.template_registry import BUILTIN_TEMPLATES, TemplateImportError, TemplateRegistry
+from services.template_thumbnail import copy_thumbnail
 from ui.widgets.auto_height_table import AutoHeightTable
 from ui.widgets.page_header import PageHeader
 
@@ -375,11 +376,12 @@ class SettingsPage(QWidget):
             return
 
         try:
-            self.template_registry.duplicate(template)
+            copied = self.template_registry.duplicate(template)
         except TemplateImportError as error:
             QMessageBox.warning(self, "Salin Template Gagal", str(error))
             return
 
+        copy_thumbnail(template, copied)
         self.refresh_templates()
         self.templates_changed.emit()
 

@@ -139,6 +139,12 @@ QFrame#templatePreview {
     border-radius: 8px;
 }
 
+QFrame#templateThumbFrame {
+    background-color: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+}
+
 /* ---------- Buttons ---------- */
 QPushButton {
     background-color: #FFFFFF;
