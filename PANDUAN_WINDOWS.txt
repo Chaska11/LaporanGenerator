@@ -4,10 +4,11 @@ PANDUAN MEMBANGUN & MENJALANKAN APLIKASI DI WINDOWS
 Panduan ini untuk membangun aplikasi Laporan Generator (versi 2.2.0) di
 komputer Windows.
 
-Aplikasi dibundel dengan 3 template bawaan:
+Aplikasi dibundel dengan 4 template bawaan:
   - Laporan Kegiatan Farmasi (default)
   - Surat Keterangan Tipe 2 (8 kolom)
   - Surat Keterangan Tipe 3 (5 kolom)
+  - Laporan Kegiatan Farmasi + Pengembangan Kompetensi (7 kolom)
 
 
 1. PRASYARAT

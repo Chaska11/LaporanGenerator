@@ -36,7 +36,7 @@ Dokumen siap diunggah ke aplikasi **SRIKANDI** untuk proses penomoran surat dan 
   - Generate **DOCX** dan **PDF** tanpa membekukan aplikasi (berjalan asinkron)
   - Tombol "Buka Dokumen" untuk membuka hasil di aplikasi default
 - **Multi-Template** — dukungan lebih dari satu template laporan:
-  - **Tiga template bawaan**: Laporan Kegiatan Farmasi (default), Surat Keterangan Tipe 2 (8 kolom), dan Surat Keterangan Tipe 3 (5 kolom).
+  - **Empat template bawaan**: Laporan Kegiatan Farmasi (default), Surat Keterangan Tipe 2 (8 kolom), Surat Keterangan Tipe 3 (5 kolom), dan Laporan Kegiatan Farmasi + Pengembangan Kompetensi (7 kolom).
   - Pilih template di halaman **Dashboard** (kartu) atau **Input**
   - Impor template `.docx` kustom: tabel, kolom tanggal, baris data, dan **header grup** terdeteksi otomatis
   - Dialog import menyediakan **label kolom yang dapat diedit** (double-click) bila pemetaan tidak sesuai, plus pemetaan kolom → kategori
@@ -186,7 +186,7 @@ Isi data pegawai, penandatangan, hari libur, dan cuti. Data ini dipakai untuk me
 
 Setiap template laporan bisa memiliki **kop surat** dan **kolom kategori kegiatan** yang berbeda.
 
-- **Template bawaan** (3): Laporan Kegiatan Farmasi (default, 6 kolom), Surat Keterangan Tipe 2 (8 kolom), dan Surat Keterangan Tipe 3 (5 kolom). Ketiganya sudah dibundel dan tinggal dipilih.
+- **Template bawaan** (4): Laporan Kegiatan Farmasi (default, 6 kolom), Surat Keterangan Tipe 2 (8 kolom), Surat Keterangan Tipe 3 (5 kolom), dan Laporan Kegiatan Farmasi + Pengembangan Kompetensi (7 kolom). Semuanya sudah dibundel dan tinggal dipilih.
 - **Memilih template**: klik **kartu template** di halaman Dashboard (ada pratinjau header tabel + indikator "AKTIF"), atau pilih lewat dropdown di halaman Input. Pilihan tersimpan dan dipakai di seluruh aplikasi (UI Activity, preview, dan hasil DOCX/PDF mengikuti template yang aktif).
 - **Mengimpor template kustom**: klik **Impor Template…** di Dashboard, pilih file `.docx`, lalu:
   1. Aplikasi mendeteksi otomatis tabel kegiatan, kolom tanggal, baris data, dan header grup.

@@ -65,14 +65,18 @@ def test_builtin_templates_configuration():
         "laporan_kegiatan_farmasi",
         "surat_keterangan_tipe_2",
         "surat_keterangan_tipe_3",
+        "laporan_kegiatan_farmasi_kompetensi",
     }
 
     tipe_2, tipe_3 = BUILTIN_TEMPLATES[1], BUILTIN_TEMPLATES[2]
+    kompetensi = BUILTIN_TEMPLATES[3]
 
     assert [column.column_index for column in tipe_2.categories] == [1, 2, 3, 4, 5, 6, 7, 8]
     assert len(tipe_2.categories) == 8
     assert [column.column_index for column in tipe_3.categories] == [1, 2, 3, 4, 5]
     assert len(tipe_3.categories) == 5
+    assert [column.column_index for column in kompetensi.categories] == [1, 2, 3, 4, 5, 6, 7]
+    assert len(kompetensi.categories) == 7
 
     for template in BUILTIN_TEMPLATES:
         assert template.header_row_count == 2

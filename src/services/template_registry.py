@@ -291,10 +291,45 @@ TIPE_3_TEMPLATE = TemplateDefinition(
     description="Surat Keterangan ringkas dengan tabel 5 kolom kegiatan farmasi.",
 )
 
+KOMPETENSI_TEMPLATE_ID = "laporan_kegiatan_farmasi_kompetensi"
+
+KOMPETENSI_TEMPLATE = TemplateDefinition(
+    id=KOMPETENSI_TEMPLATE_ID,
+    name="Laporan Kegiatan Farmasi + Pengembangan Kompetensi",
+    template_path=resource_path("templates/laporan_kegiatan_farmasi_kompetensi.docx"),
+    output_prefix="Laporan_Kegiatan_Farmasi_Kompetensi",
+    categories=(
+        CategoryColumn(column_index=1, key="resep_individual"),
+        CategoryColumn(column_index=2, key="unit_dose_dispensing"),
+        CategoryColumn(column_index=3, key="menerima_menyimpan_perbekalan"),
+        CategoryColumn(column_index=4, key="cek_stok_narkotika_oot"),
+        CategoryColumn(column_index=5, key="monitoring_trolly_emergency"),
+        CategoryColumn(column_index=6, key="monitoring_suhu_kelembaban"),
+        CategoryColumn(column_index=7, key="pengembangan_kompetensi"),
+    ),
+    group_headers=(
+        ("TGL", 1),
+        ("JUMLAH KEGIATAN PENYIAPAN PELAYANAN FARMASI KLINIK", 2),
+        ("JUMLAH KEGIATAN PENGELOLAAN PERBEKALAN FARMASI", 5),
+    ),
+    kop=(
+        "PEMERINTAH PROVINSI JAWA TENGAH",
+        "DINAS KESEHATAN",
+        "RUMAH SAKIT UMUM DAERAH dr. ADHYATMA, MPH",
+    ),
+    kop_sub=(
+        "Jalan Walisongo Km. 8.5 Nomor 137, Kota Semarang, Jawa Tengah, Kode Pos 50185 "
+        "Telepon 024-7605378, 7605297, Faksimile 024-7604398",
+        "Laman https://rsadhyatma.jatengprov.go.id, Pos el rsadhyatma@jatengprov.go.id",
+    ),
+    description="Laporan kegiatan bulanan farmasi default dengan tambahan kolom Pengembangan Kompetensi.",
+)
+
 BUILTIN_TEMPLATES: tuple[TemplateDefinition, ...] = (
     BUILTIN_TEMPLATE,
     TIPE_2_TEMPLATE,
     TIPE_3_TEMPLATE,
+    KOMPETENSI_TEMPLATE,
 )
 
 IMPORTED_TEMPLATES_KEY = "imported_templates"

@@ -178,6 +178,10 @@ class TemplateCard(QFrame):
         title_row.addWidget(self._badge, 0, Qt.AlignTop)
         layout.addLayout(title_row)
 
+        double_click_hint = QLabel("Klik 2× untuk memperbesar")
+        double_click_hint.setStyleSheet("font-size:10px; color:#7A8794; border:none; background:transparent;")
+        layout.addWidget(double_click_hint)
+
         if thumbnail is not None:
             layout.addWidget(self._build_thumbnail(thumbnail), 1)
         else:

@@ -120,7 +120,7 @@ Seluruh fitur inti aplikasi telah diimplementasikan dan diuji.
 * **Preview** — preview HTML dan PDF; generate DOCX/PDF berjalan asinkron (worker thread) agar UI tetap responsif.
 * **DOCX Generator** — placeholder `${bulan}`, `${nama_pegawai}`, dll. diisi otomatis; placeholder `${nomor_naskah}` dan `${ttd_pengirim}` dibiarkan untuk proses penomoran & TTE di SRIKANDI.
 * **PDF Generator** — konversi via LibreOffice headless.
-* **Multi-Template** — 3 template bawaan (Laporan Kegiatan Farmasi, Surat Keterangan Tipe 2, Surat Keterangan Tipe 3); pemilihan via kartu di Dashboard; impor template `.docx` kustom (deteksi otomatis tabel/layout + header grup + dialog pemetaan kolom kategori dengan **label tampilan yang dapat diedit**).
+* **Multi-Template** — 4 template bawaan (Laporan Kegiatan Farmasi, Surat Keterangan Tipe 2, Surat Keterangan Tipe 3, Laporan Kegiatan Farmasi + Pengembangan Kompetensi); pemilihan via kartu di Dashboard; impor template `.docx` kustom (deteksi otomatis tabel/layout + header grup + dialog pemetaan kolom kategori dengan **label tampilan yang dapat diedit**).
 * **Ketahanan data (v2.1.x)** — template impor disalin ke `~/.laporan_generator/templates` (file asli pengguna tidak tersentuh); backup database harian otomatis + kerangka migrasi skema (`PRAGMA user_version`); logging ke file rotasi + crash handler global.
 
 ## Commit Terakhir
