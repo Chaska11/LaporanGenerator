@@ -306,7 +306,7 @@ class PreviewPage(QWidget):
         self.pdf_view = QPdfView()
         self.pdf_view.setPageMode(QPdfView.PageMode.MultiPage)
         self.pdf_view.setZoomMode(QPdfView.ZoomMode.FitToWidth)
-        self.pdf_view.setMinimumHeight(480)
+        self.pdf_view.setMinimumHeight(340)
         self.preview_stack.addWidget(self.pdf_view)
 
         self.preview_stack.addWidget(self._create_content_preview_widget())
@@ -317,21 +317,26 @@ class PreviewPage(QWidget):
 
     def _create_status_label(self) -> QLabel:
         self.status_label = QLabel("Preview dokumen akan tersedia setelah proses generate.")
+        self.status_label.setWordWrap(True)
         return self.status_label
 
     def _create_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        self.docx_button = QPushButton("Generate DOCX")
-        self.pdf_button = QPushButton("Generate PDF")
+        self.docx_button = QPushButton("Buat DOCX")
+        self.pdf_button = QPushButton("Buat PDF")
         self.pdf_button.setObjectName("primary")
         self.open_button = QPushButton("Buka Dokumen")
         self.open_button.setEnabled(False)
+        self.folder_button = QPushButton("Buka Folder")
+        self.folder_button.setToolTip("Membuka folder tempat dokumen terakhir disimpan")
+        self.folder_button.setEnabled(False)
 
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.docx_button)
         buttons_layout.addWidget(self.pdf_button)
         buttons_layout.addWidget(self.open_button)
+        buttons_layout.addWidget(self.folder_button)
 
         return buttons_layout
 
@@ -339,6 +344,7 @@ class PreviewPage(QWidget):
         self.docx_button.clicked.connect(self._on_generate_docx)
         self.pdf_button.clicked.connect(self._on_generate_pdf)
         self.open_button.clicked.connect(self._on_open_document)
+        self.folder_button.clicked.connect(self._on_open_folder)
 
     def _create_content_preview_widget(self) -> QWidget:
         self.preview_browser = QTextBrowser()
@@ -452,12 +458,13 @@ class PreviewPage(QWidget):
         self._generation_success = None
         self._show_content_preview()
         self.status_label.setText(self._failure_message)
-        QMessageBox.critical(self, "Generate Gagal", f"{self._failure_detail}\n\n{error}")
+        QMessageBox.critical(self, "Gagal Membuat Dokumen", f"{self._failure_detail}\n\n{error}")
 
     def _set_generating(self, generating: bool) -> None:
         self.docx_button.setEnabled(not generating)
         self.pdf_button.setEnabled(not generating)
         self.open_button.setEnabled(not generating and self._last_generated is not None)
+        self.folder_button.setEnabled(not generating and self._last_generated is not None)
 
         if generating:
             self._progress_dialog = QProgressDialog("Membuat dokumen, mohon tunggu...", None, 0, 0, self)
@@ -484,16 +491,18 @@ class PreviewPage(QWidget):
     def _finalize_docx(self, result: Path) -> None:
         self._last_generated = result
         self.open_button.setEnabled(True)
+        self.folder_button.setEnabled(True)
         self._show_content_preview()
         self.status_label.setText(f"DOCX tersimpan:\n{result}")
-        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
+        QMessageBox.information(self, "Dokumen Berhasil Dibuat", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
 
     def _finalize_pdf(self, result: Path) -> None:
         self._last_generated = result
         self.open_button.setEnabled(True)
+        self.folder_button.setEnabled(True)
         self._show_pdf_preview(result)
         self.status_label.setText(f"PDF tersimpan:\n{result}")
-        QMessageBox.information(self, "Generate Berhasil", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
+        QMessageBox.information(self, "Dokumen Berhasil Dibuat", f"Dokumen berhasil dibuat.\n\nLokasi:\n{result}")
 
     def _on_open_document(self) -> None:
         if self._last_generated is None or not self._last_generated.exists():
@@ -501,6 +510,13 @@ class PreviewPage(QWidget):
             return
 
         open_file_natively(self._last_generated)
+
+    def _on_open_folder(self) -> None:
+        if self._last_generated is None or not self._last_generated.exists():
+            self.folder_button.setEnabled(False)
+            return
+
+        open_file_natively(self._last_generated.parent)
 
     def _show_pdf_preview(self, pdf_path: Path) -> None:
         self._pdf_document = QPdfDocument(self)

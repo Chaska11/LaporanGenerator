@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -44,10 +45,10 @@ class MainWindow(QMainWindow):
     # (Activity), then review/generate (Preview).
     PAGE_NAMES = (
         "Dashboard",
-        "Settings",
-        "Input",
-        "Activity",
-        "Preview",
+        "Pengaturan",
+        "Data Laporan",
+        "Aktivitas",
+        "Pratinjau",
     )
     DASHBOARD_PAGE_INDEX = 0
     SETTINGS_PAGE_INDEX = 1
@@ -82,12 +83,36 @@ class MainWindow(QMainWindow):
         # Memaksa seluruh QComboBox di semua halaman menggunakan QListView
         # agar stylesheet QSS (warna oranye & teks putih) bekerja sempurna di macOS
         self._apply_combobox_fix()
+        self._install_shortcuts()
 
         self._show_page(0)
 
     def _apply_combobox_fix(self) -> None:
         for combo in self.findChildren(QComboBox):
             combo.setView(QListView())
+
+    def _install_shortcuts(self) -> None:
+        """Add keyboard shortcuts: Ctrl+1..5 jump between pages, Ctrl+S saves
+        the Settings page. Shortcuts are kept as attributes so Qt does not
+        garbage-collect them."""
+        self._shortcuts: list[QShortcut] = []
+
+        for index in range(len(self.PAGE_NAMES)):
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self)
+            shortcut.activated.connect(lambda page=index: self._show_page(page))
+            self._shortcuts.append(shortcut)
+
+        save_shortcut = QShortcut(QKeySequence.StandardKey.Save, self)
+        save_shortcut.activated.connect(self._save_from_shortcut)
+        self._shortcuts.append(save_shortcut)
+
+    def _save_from_shortcut(self) -> None:
+        if self.stacked_widget.currentIndex() != self.SETTINGS_PAGE_INDEX:
+            self.statusBar().showMessage(
+                "Simpan (Ctrl+S) hanya berlaku di halaman Pengaturan.", 5000
+            )
+            return
+        self.settings_page._on_save_settings()
 
     def _create_pages(self) -> None:
         self.dashboard_page = DashboardPage(
@@ -171,6 +196,9 @@ class MainWindow(QMainWindow):
         for button in self.sidebar_buttons:
             button.setCheckable(True)
 
+        for index, button in enumerate(self.sidebar_buttons):
+            button.setToolTip(f"{self.PAGE_NAMES[index]} (Ctrl+{index + 1})")
+
         sidebar_layout.addWidget(self.dashboard_button)
         sidebar_layout.addWidget(self.settings_button)
         sidebar_layout.addWidget(self.input_button)
@@ -181,7 +209,7 @@ class MainWindow(QMainWindow):
         return sidebar
 
     def _create_status_bar(self) -> None:
-        self.statusBar().showMessage("Ready")
+        self.statusBar().showMessage("Siap")
 
     def _connect_signals(self) -> None:
         self.dashboard_button.clicked.connect(lambda: self._show_page(0))
@@ -193,7 +221,17 @@ class MainWindow(QMainWindow):
         self.input_page.activity_generated.connect(self._on_activity_generated)
         self.settings_page.settings_saved.connect(self.input_page.refresh_master_data)
         self.settings_page.settings_saved.connect(self.input_page.sync_activity_page)
+        self.settings_page.settings_saved.connect(
+            lambda: self.statusBar().showMessage("Pengaturan berhasil disimpan.", 5000)
+        )
         self.input_page.show_preview_requested.connect(lambda: self._show_page(self.PREVIEW_PAGE_INDEX))
+        self.input_page.message_requested.connect(
+            lambda message: self.statusBar().showMessage(message, 6000)
+        )
+        # "Buat Kalender" fills the Activity grid, so take the user there.
+        self.input_page.generate_activity_button.clicked.connect(
+            lambda: self._show_page(self.ACTIVITY_PAGE_INDEX)
+        )
 
         self.dashboard_page.go_settings_button.clicked.connect(lambda: self._show_page(self.SETTINGS_PAGE_INDEX))
         self.dashboard_page.go_input_button.clicked.connect(lambda: self._show_page(self.INPUT_PAGE_INDEX))
@@ -202,6 +240,9 @@ class MainWindow(QMainWindow):
         self.dashboard_page.delete_template_requested.connect(self._delete_template)
         self.settings_page.delete_template_requested.connect(self._delete_template)
         self.settings_page.templates_changed.connect(self._on_templates_changed)
+        self.settings_page.template_activated.connect(self._on_template_selected)
+        self.settings_page.import_template_requested.connect(self._import_template)
+        self.input_page.template_changed.connect(self._on_template_selected)
 
     def _on_activity_generated(self, records: list, template) -> None:
         self.activity_page.load_records(records, template)
@@ -210,7 +251,7 @@ class MainWindow(QMainWindow):
         self.template_registry.set_active(template_id)
         template = self.template_registry.get_active()
         self.report_state.template = template
-        self.settings_page.refresh_templates()
+        self.settings_page.refresh_templates(template_id)
         self.input_page.sync_template_selection()
         self.input_page.sync_activity_page()
 
@@ -218,6 +259,23 @@ class MainWindow(QMainWindow):
         self.dashboard_page.refresh_summary()
         self.input_page.sync_template_selection()
         self.input_page.sync_activity_page()
+
+    def _on_template_selected(self, template_id: str) -> None:
+        """Apply a template chosen in Settings or on the Input page and keep
+        every other page in sync with the new active template."""
+        template = self.template_registry.get(template_id)
+        if template is None:
+            return
+
+        self.template_registry.set_active(template.id)
+        self.report_state.template = template
+        self.settings_page.refresh_templates(template.id)
+        if self.input_page.template_combo.currentData() != template.id:
+            self.input_page.sync_template_selection()
+        self.input_page.sync_activity_page()
+        self.dashboard_page.refresh_summary()
+        self.preview_page.refresh_preview()
+        self.statusBar().showMessage(f"Template aktif: {template.name}", 5000)
 
     def _import_template(self) -> None:
         dialog = TemplateImportDialog(self.template_registry, self)
@@ -231,7 +289,7 @@ class MainWindow(QMainWindow):
         self._generate_imported_thumbnail(template)
         self.report_state.template = template
         self.dashboard_page.refresh_summary()
-        self.settings_page.refresh_templates()
+        self.settings_page.refresh_templates(template.id)
         self.input_page.sync_template_selection()
 
     def _generate_imported_thumbnail(self, template) -> None:

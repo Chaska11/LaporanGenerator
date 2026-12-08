@@ -100,7 +100,10 @@ class ActivityPage(QWidget):
 
         layout = QVBoxLayout(self)
 
-        title = PageHeader("Aktivitas Bulanan", "Isi jumlah kegiatan harian. Gunakan tombol panah untuk berpindah sel.")
+        title = PageHeader(
+            "Aktivitas Bulanan",
+            "Isi jumlah kegiatan harian. Gunakan tombol panah untuk berpindah sel; perubahan tersimpan otomatis.",
+        )
         layout.addWidget(title)
 
         self.table = QTableWidget()

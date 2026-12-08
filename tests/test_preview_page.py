@@ -156,3 +156,15 @@ def test_generate_pdf_success_shows_real_preview(qapp, db, monkeypatch, tmp_path
     _wait_generation(page, qapp, lambda: page.preview_stack.currentIndex() == 0)
     assert page.preview_stack.currentIndex() == 0  # QPdfView
     assert "Laporan_Kegiatan_Farmasi_2026_07.pdf" in page.status_label.text()
+
+def test_folder_button_enabled_after_generation(qapp, db, monkeypatch, tmp_path):
+    page = _make_page(monkeypatch)
+    target = tmp_path / "dokumen.docx"
+    target.write_text("x")
+
+    assert not page.folder_button.isEnabled()
+    page._finalize_docx(target)
+
+    assert page.folder_button.isEnabled()
+    assert page.open_button.isEnabled()
+    assert page._last_generated == target

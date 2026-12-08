@@ -171,3 +171,20 @@ def test_action_buttons_stay_outside_the_scroll_area(qapp, db):
 
     assert not any(isinstance(ancestor, QScrollArea) for ancestor in ancestors)
     assert page.action_bar.isAncestorOf(page.generate_activity_button)
+
+def test_add_holiday_without_label_asks_and_highlights(qapp, db):
+    page = _make_page()
+    messages: list[str] = []
+    page.message_requested.connect(messages.append)
+
+    before = len(HolidayRepository().get_all())
+    page.holiday_name_edit.clear()
+    page.add_holiday_button.click()
+
+    assert len(HolidayRepository().get_all()) == before
+    assert messages == ["Isi keterangan hari libur terlebih dahulu."]
+    assert page.holiday_name_edit.styleSheet() != ""
+
+    # Typing clears the red highlight again.
+    page.holiday_name_edit.setText("Libur")
+    assert page.holiday_name_edit.styleSheet() == ""

@@ -203,3 +203,47 @@ def test_extract_template_copies_docx(qapp, db, monkeypatch, tmp_path):
     page.extract_template_button.click()
 
     assert (target_dir / "template_uji.docx").exists()
+
+def test_save_shows_inline_feedback_without_modal(qapp, db, monkeypatch):
+    info_calls: list[tuple] = []
+    monkeypatch.setattr(
+        "ui.pages.settings_page.QMessageBox.information",
+        lambda *args, **kwargs: info_calls.append(args),
+    )
+    page = SettingsPage(
+        EmployeeRepository(),
+        SignerRepository(),
+        AppSettingsRepository(),
+    )
+
+    page._mark_dirty()
+    assert not page.unsaved_label.isHidden()
+
+    page._on_save_settings()
+
+    assert not page.is_dirty()
+    assert page.unsaved_label.isHidden()
+    assert not page.saved_label.isHidden()
+    assert info_calls == []  # non-blocking: no modal after saving
+
+def test_activate_template_button_switches_active_template(qapp, db, monkeypatch):
+    page = _make_page(monkeypatch)
+    activated: list[str] = []
+    page.template_activated.connect(activated.append)
+
+    _select_template_row(page, BUILTIN_TEMPLATE.id)
+    page.copy_template_button.click()
+    copied = next(t for t in page.template_registry.all() if t.id != BUILTIN_TEMPLATE.id)
+    assert page.template_registry.get_active().id == BUILTIN_TEMPLATE.id
+
+    _select_template_row(page, copied.id)
+    assert page.activate_template_button.isEnabled()
+    page.activate_template_button.click()
+
+    assert page.template_registry.get_active().id == copied.id
+    assert activated == [copied.id]
+
+    for row in range(page.template_table.rowCount()):
+        item = page.template_table.item(row, 0)
+        if item.data(Qt.UserRole) == copied.id:
+            assert page.template_table.item(row, 2).text() == "Aktif"

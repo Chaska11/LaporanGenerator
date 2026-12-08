@@ -36,10 +36,10 @@ from services.template_thumbnail import ensure_thumbnail, thumbnail_path
 from ui.widgets.page_header import PageHeader
 
 WORKFLOW_STEPS = (
-    "1. Atur data master (Pegawai, Penandatangan) dan template di halaman Settings.",
-    "2. Isi libur/cuti serta data laporan untuk bulan terpilih di halaman Input.",
-    "3. Isi jumlah kegiatan harian di halaman Activity.",
-    "4. Tinjau lalu buat dokumen DOCX/PDF di halaman Preview.",
+    "1. Atur data master (Pegawai, Penandatangan) dan template di halaman Pengaturan.",
+    "2. Isi libur/cuti serta data laporan untuk bulan terpilih di halaman Data Laporan.",
+    "3. Isi jumlah kegiatan harian di halaman Aktivitas.",
+    "4. Tinjau lalu buat dokumen DOCX/PDF di halaman Pratinjau.",
 )
 
 THUMBNAIL_HEIGHT = 110
@@ -109,18 +109,32 @@ class TemplatePreviewDialog(QDialog):
         pixmap = QPixmap(str(thumbnail))
         screen = self.screen()
         available = screen.availableGeometry() if screen is not None else None
-        max_width = int(available.width() * 0.82) if available is not None else 1000
-        max_height = int(available.height() * 0.62) if available is not None else 600
-
-        image = QLabel()
-        image.setAlignment(Qt.AlignCenter)
-        image.setStyleSheet("background:#FFFFFF; border:1px solid #E2E6EA; border-radius:8px;")
-        if not pixmap.isNull():
-            image.setPixmap(
-                pixmap.scaled(max_width, max_height, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            )
+        if available is not None:
+            max_width = min(int(available.width() * 0.82), 1160)
+            max_height = min(int(available.height() * 0.80), 780)
         else:
-            image.setText("Pratinjau tidak tersedia.")
+            max_width, max_height = 900, 500
+
+        # Reserve space for the title, optional description, buttons and margins.
+        chrome_height = 150
+        image_box_height = max(120, max_height - chrome_height)
+        if pixmap.isNull():
+            target_width, target_height = 560, 200
+        else:
+            scale = min(max_width / pixmap.width(), image_box_height / pixmap.height())
+            target_width = max(1, int(pixmap.width() * scale))
+            target_height = max(1, int(pixmap.height() * scale))
+
+        if pixmap.isNull():
+            image = QLabel("Pratinjau tidak tersedia.")
+        else:
+            # A self-scaling label keeps the wide table thumbnail inside the
+            # dialog at every window size instead of cropping it.
+            image = _ThumbnailLabel(pixmap)
+        image.setAlignment(Qt.AlignCenter)
+        image.setMinimumHeight(120)
+        image.setStyleSheet("background:#FFFFFF; border:1px solid #E2E6EA; border-radius:8px;")
+        self.image_label = image
         layout.addWidget(image, 1)
 
         if template.description:
@@ -134,7 +148,12 @@ class TemplatePreviewDialog(QDialog):
         buttons.accepted.connect(self.accept)
         layout.addWidget(buttons)
 
-        self.resize(min(max_width + 48, 1200), min(max_height + 150, 900))
+        width = target_width + 48
+        height = target_height + chrome_height
+        if available is not None:
+            width = min(width, available.width() - 48)
+            height = min(height, available.height() - 48)
+        self.resize(max(width, self.minimumWidth()), max(height, self.minimumHeight()))
 
 
 class TemplateCard(QFrame):
@@ -338,7 +357,15 @@ class DashboardPage(QWidget):
         self.template_registry = TemplateRegistry(app_settings_repository)
         self._thumbnail_attempted: set[str] = set()
 
-        layout = QVBoxLayout(self)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        outer_layout.addWidget(scroll_area)
+
+        content = QWidget()
+        layout = QVBoxLayout(content)
 
         layout.addWidget(
             PageHeader("Dashboard", "Aplikasi Pembuat Laporan Kegiatan Bulanan Farmasi")
@@ -351,12 +378,16 @@ class DashboardPage(QWidget):
 
         layout.addStretch()
 
+        scroll_area.setWidget(content)
+
     def _create_guide_group(self) -> QGroupBox:
         group_box = QGroupBox("Langkah Penggunaan")
 
         layout = QVBoxLayout(group_box)
         for step in WORKFLOW_STEPS:
-            layout.addWidget(QLabel(step))
+            label = QLabel(step)
+            label.setWordWrap(True)
+            layout.addWidget(label)
 
         return group_box
 
@@ -366,7 +397,8 @@ class DashboardPage(QWidget):
         layout = QVBoxLayout(group_box)
 
         header_row = QHBoxLayout()
-        self.template_caption = QLabel("Pilih template laporan:")
+        self.template_caption = QLabel("Pilih template:")
+        self.template_caption.setWordWrap(True)
         self.template_caption.setStyleSheet(
             "font-size:12px; font-weight:600; color:#3D5A80; border:none; background:transparent;"
         )
@@ -391,6 +423,13 @@ class DashboardPage(QWidget):
         cards_scroll.setFixedHeight(280)
         cards_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         cards_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        # Let the cards area shrink with the window (it scrolls horizontally
+        # on its own) instead of forcing the whole Dashboard to scroll
+        # sideways.
+        cards_policy = cards_scroll.sizePolicy()
+        cards_policy.setHorizontalPolicy(QSizePolicy.Ignored)
+        cards_policy.setVerticalPolicy(QSizePolicy.Fixed)
+        cards_scroll.setSizePolicy(cards_policy)
         layout.addWidget(cards_scroll)
 
         self.import_template_button.clicked.connect(self.import_template_requested.emit)
@@ -418,6 +457,7 @@ class DashboardPage(QWidget):
                 widget.deleteLater()
 
         hint = self._thumbnail_hint()
+        card_count = 0
         for template in self.template_registry.all():
             path = thumbnail_path(template)
             thumbnail = path if path.exists() else None
@@ -430,7 +470,15 @@ class DashboardPage(QWidget):
             card.selected.connect(self._on_template_changed)
             card.preview_requested.connect(self._open_template_preview)
             self._cards_layout.addWidget(card)
+            card_count += 1
         self._cards_layout.addStretch()
+
+        # Keep cards at their minimum width and let the cards area scroll
+        # horizontally on small windows instead of squeezing them.
+        if card_count:
+            min_width = card_count * 250 + (card_count - 1) * self._cards_layout.spacing()
+            self._cards_container.setMinimumWidth(min_width)
+
         self._update_delete_button_state()
 
     def _update_delete_button_state(self) -> None:
@@ -563,8 +611,8 @@ class DashboardPage(QWidget):
     def _create_shortcut_buttons(self) -> QHBoxLayout:
         buttons_layout = QHBoxLayout()
 
-        self.go_settings_button = QPushButton("Buka Settings")
-        self.go_input_button = QPushButton("Buka Input")
+        self.go_settings_button = QPushButton("Buka Pengaturan")
+        self.go_input_button = QPushButton("Buka Data Laporan")
 
         buttons_layout.addWidget(self.go_settings_button)
         buttons_layout.addWidget(self.go_input_button)

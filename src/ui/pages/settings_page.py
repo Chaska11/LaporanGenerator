@@ -2,11 +2,12 @@ from pathlib import Path
 import shutil
 import sys
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -42,6 +43,8 @@ class SettingsPage(QWidget):
     settings_saved = Signal()
     templates_changed = Signal()
     delete_template_requested = Signal(str)
+    import_template_requested = Signal()
+    template_activated = Signal(str)
 
     def __init__(
         self,
@@ -63,13 +66,13 @@ class SettingsPage(QWidget):
 
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
-        outer_layout.addWidget(scroll_area)
+        outer_layout.addWidget(scroll_area, 1)
 
         content = QWidget()
         layout = QVBoxLayout(content)
 
         layout.addWidget(
-            PageHeader("Settings", "Kelola data master: pegawai, penandatangan, template, dan folder output.")
+            PageHeader("Pengaturan", "Kelola data master: pegawai, penandatangan, template, dan folder output.")
         )
 
         layout.addWidget(self._create_employee_master_group())
@@ -79,9 +82,19 @@ class SettingsPage(QWidget):
 
         layout.addStretch()
 
-        layout.addLayout(self._create_buttons())
-
         scroll_area.setWidget(content)
+
+        # Keep Save reachable at all times, mirroring the Input page footer.
+        action_bar = QFrame()
+        action_bar.setObjectName("inputActionBar")
+        action_layout = QHBoxLayout(action_bar)
+        action_layout.setContentsMargins(16, 10, 16, 10)
+        action_layout.addLayout(self._create_buttons())
+        outer_layout.addWidget(action_bar)
+
+        self._saved_timer = QTimer(self)
+        self._saved_timer.setSingleShot(True)
+        self._saved_timer.timeout.connect(lambda: self.saved_label.setVisible(False))
 
         self._connect_signals()
         self._load_data()
@@ -199,19 +212,42 @@ class SettingsPage(QWidget):
         self.template_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
         layout.addWidget(self.template_table)
 
-        self.copy_template_button = QPushButton("Salin")
+        self.activate_template_button = QPushButton("Jadikan Aktif")
+        self.activate_template_button.setObjectName("primary")
+        self.activate_template_button.setToolTip(
+            "Pakai template ini untuk laporan yang sedang dibuat"
+        )
+        self.import_template_button = QPushButton("Impor Template…")
+        self.import_template_button.setToolTip("Mengimpor file .docx sebagai template baru")
+        self.copy_template_button = QPushButton("Duplikat")
         self.copy_template_button.setToolTip("Membuat salinan template yang bisa diubah/dihapus secara terpisah")
-        self.extract_template_button = QPushButton("Ekstrak .docx…")
-        self.extract_template_button.setToolTip("Menyimpan salinan file .docx sumber template ke folder lain")
+        self.extract_template_button = QPushButton("Simpan .docx…")
+        self.extract_template_button.setToolTip(
+            "Menyimpan file sumber template ke folder pilihan, misalnya untuk diedit di Word lalu diimpor kembali"
+        )
         self.delete_template_button = QPushButton("Hapus")
         self.delete_template_button.setToolTip("Menghapus template impor beserta file .docx sumbernya")
 
-        button_row = QHBoxLayout()
-        button_row.addWidget(self.copy_template_button)
-        button_row.addWidget(self.extract_template_button)
-        button_row.addWidget(self.delete_template_button)
-        button_row.addStretch()
-        layout.addLayout(button_row)
+        primary_row = QHBoxLayout()
+        primary_row.addWidget(self.activate_template_button)
+        primary_row.addWidget(self.import_template_button)
+        primary_row.addStretch()
+        layout.addLayout(primary_row)
+
+        secondary_row = QHBoxLayout()
+        secondary_row.addWidget(self.copy_template_button)
+        secondary_row.addWidget(self.extract_template_button)
+        secondary_row.addWidget(self.delete_template_button)
+        secondary_row.addStretch()
+        layout.addLayout(secondary_row)
+
+        hint = QLabel(
+            "Pilih satu baris lalu klik \"Jadikan Aktif\" agar template itu dipakai "
+            "saat membuat laporan. Klik dua kali nama template untuk mengaktifkannya juga."
+        )
+        hint.setWordWrap(True)
+        hint.setProperty("role", "hint")
+        layout.addWidget(hint)
 
         return group_box
 
@@ -276,10 +312,16 @@ class SettingsPage(QWidget):
         self.unsaved_label.setProperty("role", "hint")
         self.unsaved_label.setVisible(False)
 
+        self.saved_label = QLabel("✓ Pengaturan tersimpan")
+        self.saved_label.setProperty("role", "success")
+        self.saved_label.setVisible(False)
+
         self.save_settings_button = QPushButton("Simpan Pengaturan")
         self.save_settings_button.setObjectName("primary")
+        self.save_settings_button.setToolTip("Simpan semua perubahan (Ctrl+S)")
 
         buttons_layout.addWidget(self.unsaved_label)
+        buttons_layout.addWidget(self.saved_label)
         buttons_layout.addStretch()
         buttons_layout.addWidget(self.save_settings_button)
 
@@ -296,10 +338,13 @@ class SettingsPage(QWidget):
         self.employee_table.itemChanged.connect(self._on_master_item_changed)
         self.signer_table.itemChanged.connect(self._on_master_item_changed)
         self.save_settings_button.clicked.connect(self._on_save_settings)
+        self.activate_template_button.clicked.connect(self._activate_selected_template)
+        self.import_template_button.clicked.connect(self.import_template_requested.emit)
         self.copy_template_button.clicked.connect(self._copy_template)
         self.extract_template_button.clicked.connect(self._extract_template)
         self.delete_template_button.clicked.connect(self._request_delete_template)
         self.template_table.currentCellChanged.connect(lambda *_: self._update_template_button_state())
+        self.template_table.cellDoubleClicked.connect(lambda *_: self._activate_selected_template())
 
     def _load_data(self) -> None:
         self._loading_master_data = True
@@ -328,11 +373,13 @@ class SettingsPage(QWidget):
 
         self.refresh_templates()
 
-    def refresh_templates(self) -> None:
+    def refresh_templates(self, select_template_id: str = "") -> None:
         """Reload the template table from the registry (also used to sync
         after a template is copied/deleted from another page)."""
         active_id = self.template_registry.get_active().id
+        selected_id = select_template_id or self._selected_template_id()
         self.template_table.setRowCount(0)
+        row_to_select = -1
 
         for template in self.template_registry.all():
             row = self.template_table.rowCount()
@@ -346,9 +393,20 @@ class SettingsPage(QWidget):
             kind_item = QTableWidgetItem("Bawaan" if is_builtin else "Impor")
             status_item = QTableWidgetItem("Aktif" if template.id == active_id else "")
 
+            if template.id == active_id:
+                font = name_item.font()
+                font.setBold(True)
+                name_item.setFont(font)
+
             self.template_table.setItem(row, 0, name_item)
             self.template_table.setItem(row, 1, kind_item)
             self.template_table.setItem(row, 2, status_item)
+
+            if template.id == selected_id or (not selected_id and template.id == active_id):
+                row_to_select = row
+
+        if row_to_select >= 0:
+            self.template_table.setCurrentCell(row_to_select, 0)
 
         self._update_template_button_state()
 
@@ -362,12 +420,26 @@ class SettingsPage(QWidget):
     def _update_template_button_state(self) -> None:
         template_id = self._selected_template_id()
         template = self.template_registry.get(template_id) if template_id else None
+        active_id = self.template_registry.get_active().id
+        is_active = template is not None and template.id == active_id
 
+        self.activate_template_button.setText("Template Aktif" if is_active else "Jadikan Aktif")
+        self.activate_template_button.setEnabled(template is not None and not is_active)
         self.copy_template_button.setEnabled(template is not None)
         self.extract_template_button.setEnabled(template is not None)
         self.delete_template_button.setEnabled(
             template is not None and template.id not in {builtin.id for builtin in BUILTIN_TEMPLATES}
         )
+
+    def _activate_selected_template(self) -> None:
+        template_id = self._selected_template_id()
+        template = self.template_registry.get(template_id) if template_id else None
+        if template is None or template.id == self.template_registry.get_active().id:
+            return
+
+        self.template_registry.set_active(template.id)
+        self.refresh_templates(select_template_id=template.id)
+        self.template_activated.emit(template.id)
 
     def _copy_template(self) -> None:
         template_id = self._selected_template_id()
@@ -397,18 +469,18 @@ class SettingsPage(QWidget):
 
         source = Path(template.template_path)
         if not source.exists():
-            QMessageBox.warning(self, "Ekstrak Gagal", "File .docx sumber template tidak ditemukan.")
+            QMessageBox.warning(self, "Gagal Menyimpan Template", "File .docx sumber template tidak ditemukan.")
             return
 
         try:
             shutil.copy2(source, Path(target_dir) / source.name)
         except OSError as error:
-            QMessageBox.warning(self, "Ekstrak Gagal", f"Tidak dapat menyalin file.\n\n{error}")
+            QMessageBox.warning(self, "Gagal Menyimpan Template", f"Tidak dapat menyalin file.\n\n{error}")
             return
 
         QMessageBox.information(
             self,
-            "Ekstrak Berhasil",
+            "Template Tersimpan",
             f"File .docx disalin ke:\n{target_dir}",
         )
 
@@ -438,8 +510,14 @@ class SettingsPage(QWidget):
         self._dirty = False
         self._update_unsaved_label()
         self.settings_saved.emit()
-        QMessageBox.information(self, "Tersimpan", "Pengaturan berhasil disimpan.")
+        self._show_saved_feedback()
         return True
+
+    def _show_saved_feedback(self) -> None:
+        """Non-blocking confirmation; a modal popup after every save is
+        disruptive when the user is editing several rows."""
+        self.saved_label.setVisible(True)
+        self._saved_timer.start(2500)
 
     def _mark_dirty(self) -> None:
         self._dirty = True
@@ -447,6 +525,8 @@ class SettingsPage(QWidget):
 
     def _update_unsaved_label(self) -> None:
         self.unsaved_label.setVisible(self._dirty)
+        if self._dirty:
+            self.saved_label.setVisible(False)
 
     def is_dirty(self) -> bool:
         return self._dirty

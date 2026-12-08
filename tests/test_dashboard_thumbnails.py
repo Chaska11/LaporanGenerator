@@ -2,7 +2,7 @@ from pathlib import Path
 
 from docx import Document
 from PySide6.QtCore import QEvent, QPointF, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QMouseEvent, QPixmap
 from PySide6.QtWidgets import QLabel, QMessageBox
 
 from services.template_registry import (
@@ -180,3 +180,29 @@ def test_delete_template_removes_thumbnail_sidecar(qapp, db, tmp_path, monkeypat
 
     assert not sidecar.exists()
     assert window.template_registry.get(definition.id) is None
+
+def test_preview_dialog_fits_wide_thumbnail_without_cropping(qapp, db, tmp_path):
+    from ui.pages.dashboard_page import TemplatePreviewDialog
+
+    image_path = tmp_path / "thumb_wide.png"
+    pixmap = QPixmap(900, 285)
+    pixmap.fill(Qt.white)
+    assert pixmap.save(str(image_path))
+
+    dialog = TemplatePreviewDialog(BUILTIN_TEMPLATE, image_path)
+    dialog.show()
+    qapp.processEvents()
+
+    label = dialog.image_label
+    shown = label.pixmap()
+    assert not shown.isNull()
+    assert shown.width() <= label.width()
+    assert shown.height() <= label.height()
+
+    screen = dialog.screen()
+    if screen is not None:
+        available = screen.availableGeometry()
+        assert dialog.width() <= available.width()
+        assert dialog.height() <= available.height()
+
+    dialog.close()

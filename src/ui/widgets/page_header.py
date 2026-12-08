@@ -14,11 +14,13 @@ class PageHeader(QWidget):
 
         self.title_label = QLabel(title)
         self.title_label.setObjectName("pageTitle")
+        self.title_label.setWordWrap(True)
         layout.addWidget(self.title_label)
 
         if subtitle:
             self.subtitle_label = QLabel(subtitle)
             self.subtitle_label.setObjectName("pageSubtitle")
+            self.subtitle_label.setWordWrap(True)
             layout.addWidget(self.subtitle_label)
 
         divider = QWidget()

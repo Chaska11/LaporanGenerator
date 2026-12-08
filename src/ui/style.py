@@ -362,6 +362,19 @@ QLabel[role="hint"] {
     font-size: 12px;
 }
 
+QLabel[role="success"] {
+    color: #2E7D4F;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+QToolTip {
+    background-color: #263548;
+    color: #FFFFFF;
+    border: 1px solid #3D5A80;
+    padding: 5px 8px;
+}
+
 /* ---------- Fixed action bar (Input page) ---------- */
 QFrame#inputActionBar {
     background-color: #FFFFFF;
@@ -444,6 +457,7 @@ QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
 QStatusBar {
     background-color: #263548;
     color: #D7DEE7;
+    padding: 3px 8px;
 }
 
 QStatusBar::item {

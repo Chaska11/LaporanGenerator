@@ -48,6 +48,8 @@ LABEL_COLUMN_INDEX = 1
 class InputPage(QWidget):
     activity_generated = Signal(list, object)
     show_preview_requested = Signal()
+    message_requested = Signal(str)
+    template_changed = Signal(str)
 
     def __init__(
         self,
@@ -166,15 +168,15 @@ class InputPage(QWidget):
         input_row.addWidget(self.holiday_end_date_edit)
         input_row.addWidget(self.holiday_name_edit)
         input_row.addWidget(self.add_holiday_button)
-        input_row.addWidget(self.pick_holiday_dates_button)
         layout.addLayout(input_row)
 
         self.holiday_table = self._create_entry_table()
         layout.addWidget(self.holiday_table)
 
         holiday_buttons_row = QHBoxLayout()
-        holiday_buttons_row.addWidget(self.remove_holiday_button)
+        holiday_buttons_row.addWidget(self.pick_holiday_dates_button)
         holiday_buttons_row.addStretch()
+        holiday_buttons_row.addWidget(self.remove_holiday_button)
         holiday_buttons_row.addWidget(self.reset_holidays_button)
         layout.addLayout(holiday_buttons_row)
 
@@ -206,15 +208,15 @@ class InputPage(QWidget):
         input_row.addWidget(self.leave_end_date_edit)
         input_row.addWidget(self.leave_type_edit)
         input_row.addWidget(self.add_leave_button)
-        input_row.addWidget(self.pick_leave_dates_button)
         layout.addLayout(input_row)
 
         self.leave_table = self._create_entry_table()
         layout.addWidget(self.leave_table)
 
         leave_buttons_row = QHBoxLayout()
-        leave_buttons_row.addWidget(self.remove_leave_button)
+        leave_buttons_row.addWidget(self.pick_leave_dates_button)
         leave_buttons_row.addStretch()
+        leave_buttons_row.addWidget(self.remove_leave_button)
         leave_buttons_row.addWidget(self.reset_leaves_button)
         layout.addLayout(leave_buttons_row)
 
@@ -351,6 +353,8 @@ class InputPage(QWidget):
         self.signer_combo.currentIndexChanged.connect(self._update_signer_details)
         self.employee_combo.currentIndexChanged.connect(self._update_employee_details)
         self.template_combo.currentIndexChanged.connect(self._on_template_changed)
+        self.holiday_name_edit.textChanged.connect(lambda _text: self._clear_invalid(self.holiday_name_edit))
+        self.leave_type_edit.textChanged.connect(lambda _text: self._clear_invalid(self.leave_type_edit))
         self.add_holiday_button.clicked.connect(self._add_holiday)
         self.pick_holiday_dates_button.clicked.connect(self._pick_holiday_dates)
         self.remove_holiday_button.clicked.connect(lambda: self._remove_selected_entry(self.holiday_table))
@@ -382,7 +386,7 @@ class InputPage(QWidget):
             if not employees:
                 missing.append("pegawai")
             self.master_data_hint.setText(
-                f"Data {', '.join(missing)} belum tersedia. Lengkapi di halaman Settings terlebih dahulu."
+                f"Data {', '.join(missing)} belum tersedia. Lengkapi di halaman Pengaturan terlebih dahulu."
             )
         else:
             self.master_data_hint.setText("")
@@ -412,6 +416,7 @@ class InputPage(QWidget):
             return
         self.template_registry.set_active(template_id)
         self.report_state.template = template
+        self.template_changed.emit(template_id)
 
     def _on_period_changed(self) -> None:
         self._update_quarter()
@@ -481,10 +486,27 @@ class InputPage(QWidget):
         table.horizontalHeader().setSectionResizeMode(LABEL_COLUMN_INDEX, QHeaderView.Stretch)
         return table
 
+    def _require_label(self, edit: QLineEdit, message: str) -> bool:
+        """Highlight an empty required field and tell the user why the action
+        did nothing, instead of silently ignoring the click."""
+        if edit.text().strip():
+            return True
+        edit.setFocus()
+        edit.selectAll()
+        edit.setStyleSheet("border: 1px solid #C0392B;")
+        self.message_requested.emit(message)
+        return False
+
+    def _clear_invalid(self, edit: QLineEdit) -> None:
+        if edit.styleSheet():
+            edit.setStyleSheet("")
+
     def _add_holiday(self) -> None:
-        name = self.holiday_name_edit.text()
-        if not name:
+        if not self._require_label(
+            self.holiday_name_edit, "Isi keterangan hari libur terlebih dahulu."
+        ):
             return
+        name = self.holiday_name_edit.text().strip()
         self._add_entry_range(
             self.holiday_repository,
             self.holiday_start_date_edit.date().toPython(),
@@ -494,9 +516,11 @@ class InputPage(QWidget):
         self.holiday_name_edit.clear()
 
     def _add_leave(self) -> None:
-        leave_type = self.leave_type_edit.text()
-        if not leave_type:
+        if not self._require_label(
+            self.leave_type_edit, "Isi jenis cuti terlebih dahulu."
+        ):
             return
+        leave_type = self.leave_type_edit.text().strip()
         self._add_entry_range(
             self.leave_repository,
             self.leave_start_date_edit.date().toPython(),
@@ -523,15 +547,19 @@ class InputPage(QWidget):
         self._reload_period_entries()
 
     def _pick_holiday_dates(self) -> None:
-        name = self.holiday_name_edit.text()
-        if not name:
+        if not self._require_label(
+            self.holiday_name_edit, "Isi keterangan hari libur terlebih dahulu."
+        ):
             return
+        name = self.holiday_name_edit.text().strip()
         self._pick_dates(self.holiday_repository, name)
 
     def _pick_leave_dates(self) -> None:
-        leave_type = self.leave_type_edit.text()
-        if not leave_type:
+        if not self._require_label(
+            self.leave_type_edit, "Isi jenis cuti terlebih dahulu."
+        ):
             return
+        leave_type = self.leave_type_edit.text().strip()
         self._pick_dates(self.leave_repository, leave_type)
 
     def _pick_dates(self, repository, label: str) -> None:
