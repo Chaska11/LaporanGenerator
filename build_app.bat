@@ -34,5 +34,5 @@ if errorlevel 1 (
 echo.
 echo Selesai! Aplikasi berada di: dist\LaporanGenerator\LaporanGenerator.exe
 echo Bagikan seluruh folder dist\LaporanGenerator (zip) ke komputer tujuan.
-echo Template bawaan (3): Laporan Kegiatan Farmasi + Surat Keterangan Tipe 2 & Tipe 3.
+echo Template bawaan (4): Laporan Kegiatan Farmasi + Surat Keterangan Tipe 2 ^& Tipe 3, dan Pengembangan Kompetensi.
 endlocal
